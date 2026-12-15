@@ -24,6 +24,7 @@
 pub mod animation;
 mod button_borders;
 mod demo;
+mod enemies;
 mod explosions;
 mod game_states;
 pub mod gamecontroller;
@@ -547,8 +548,8 @@ impl Game<'_> {
         }
     }
 
-    /// Port of updateMovingObjects(). Murphy, zonks and infotrons are updated;
-    /// enemies, disks and terminals are still frozen.
+    /// Port of updateMovingObjects(). Murphy, zonks, infotrons, enemies and
+    /// explosions are updated; orange disks, terminals and bugs are still frozen.
     fn update_moving_objects(&mut self) {
         self.states.g_murphy_location = self.update_murphy(self.states.g_murphy_location);
 
