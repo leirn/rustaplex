@@ -18,7 +18,8 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-//! Falling objects: zonks, infotrons and orange disks, and the dispatch of all moving objects.
+//! Falling objects (zonks, infotrons, orange disks), terminals and bugs, and the
+//! dispatch of all moving objects.
 //! Ported from open-supaplex (updateZonkTiles, updateInfotronTiles,
 //! handleZonkStateAfterFallingOneTile, handleInfotronStateAfterFallingOneTile).
 //!
@@ -35,6 +36,7 @@
 
 use super::Game;
 use super::murphy::*;
+use crate::game::animation::K_BUG_FRAME_COORDINATES;
 use crate::game::animation::{
     K_INFOTRON_SLIDE_LEFT_ANIMATION_FRAME_COORDINATES,
     K_INFOTRON_SLIDE_RIGHT_ANIMATION_FRAME_COORDINATES,
@@ -114,10 +116,11 @@ impl Game<'_> {
                 || tile == LevelTileType::Electron as u8
                 || tile == LevelTileType::Explosion as u8
                 || tile == ORANGE_DISK_TILE
+                || tile == TERMINAL
+                || tile == BUG
             {
                 moving.push((i, tile));
             }
-            // TODO: terminals, bugs
         }
 
         for (position, tile) in moving {
@@ -126,6 +129,8 @@ impl Game<'_> {
                 INFOTRON => self.update_infotron_tiles(position),
                 SNIK_SNAK => self.update_snik_snak_tiles(position),
                 ORANGE_DISK_TILE => self.update_orange_disk_tiles(position),
+                TERMINAL => self.update_terminal_tiles(position),
+                BUG => self.update_bug_tiles(position),
                 t if t == LevelTileType::Electron as u8 => self.update_electron_tiles(position),
                 _ => self.update_explosion_tiles(position),
             }
@@ -552,6 +557,67 @@ impl Game<'_> {
             self.set_state(position, 0x20);
             self.set_state(below, 8);
         }
+    }
+
+    /// Port of updateTerminalTiles: terminal screens scroll at random intervals,
+    /// faster once the yellow disks have been detonated. The state is a negative
+    /// countdown (as i8) to the next scroll.
+    pub(super) fn update_terminal_tiles(&mut self, position: usize) {
+        if self.tile_at(position) != TERMINAL {
+            return;
+        }
+
+        let state = (self.state_at(position) as i8).wrapping_add(1);
+        if state <= 0 {
+            self.set_state(position, state as u8);
+            return;
+        }
+
+        let value = (self.generate_random_number() & 0xFF) as u8
+            & self.states.g_terminal_max_frames_to_next_scroll;
+        self.set_state(position, value.wrapping_neg());
+        self.graphics.scroll_terminal_screen(position);
+    }
+
+    /// Port of updateBugTiles: a bug is a base tile that sparks from time to time.
+    /// Its state is the spark frame (0..=13) or, as i8, a negative countdown to the
+    /// next sparks. Murphy dies if he eats a sparking bug (see murphy.rs).
+    pub(super) fn update_bug_tiles(&mut self, position: usize) {
+        if self.tile_at(position) != BUG {
+            return;
+        }
+        if (self.states.g_frame_counter & 3) != 0 {
+            return;
+        }
+
+        let mut frame = (self.state_at(position) as i8).wrapping_add(1);
+        if frame >= 0xE {
+            let value = ((self.generate_random_number() & 0xFF) as u8 & 0x3F) + 0x20;
+            frame = value.wrapping_neg() as i8;
+        }
+        self.set_state(position, frame as u8);
+
+        if frame < 0 {
+            return;
+        }
+
+        let neighbours = [
+            position - W - 1,
+            position - W,
+            position - W + 1,
+            position - 1,
+            position + 1,
+            position + W - 1,
+            position + W,
+            position + W + 1,
+        ];
+        if neighbours.iter().any(|&p| self.tile_at(p) == MURPHY) {
+            self.sounds.play_bug_sound();
+        }
+
+        let point = &K_BUG_FRAME_COORDINATES[frame as usize];
+        self.graphics
+            .draw_moving_frame(point.x as usize, point.y as usize, position);
     }
 
     /// Makes zonks next to the tile just freed start sliding into it.
