@@ -24,6 +24,7 @@
 pub mod animation;
 mod button_borders;
 mod demo;
+mod explosions;
 mod game_states;
 pub mod gamecontroller;
 pub mod globals;
@@ -564,14 +565,6 @@ impl Game<'_> {
         }
     }
 
-    fn update_planted_red_disk(&mut self) {
-        // TODO: port updatePlantedRedDisk (needs explosions)
-    }
-
-    fn update_explosion_timers(&mut self) {
-        // TODO: port updateExplosionTimers (needs explosions)
-    }
-
     fn clear_additional_info_in_game_panel_if_needed(&mut self) {
         if self.states.g_additional_info_in_game_panel_frame_counter == 0 {
             return;
@@ -939,8 +932,9 @@ impl Game<'_> {
 
     fn generate_random_number(&mut self) -> u16 {
         let mut some_value = self.g_random_generator_seed;
-        some_value *= 0x5E5; // 1509
-        some_value += 0x31; // '1' or 49
+        // 16 bits arithmetic, overflows are expected as in the original
+        some_value = some_value.wrapping_mul(0x5E5); // 1509
+        some_value = some_value.wrapping_add(0x31); // '1' or 49
         self.g_random_generator_seed = some_value;
         some_value / 2
     }

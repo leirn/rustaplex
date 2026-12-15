@@ -1039,17 +1039,4 @@ impl Game<'_> {
             self.detonate_big_explosion(position + W);
         }
     }
-
-    /// TODO: explosions are not ported yet. For now an explosion only matters when it
-    /// hits Murphy: the level is failed and left after the usual delay.
-    pub(super) fn detonate_big_explosion(&mut self, position: usize) {
-        log::debug!("detonate_big_explosion({position}) not implemented yet");
-        let murphy = self.states.g_murphy_location;
-        let hits_murphy = (position as i32 - murphy as i32).abs() <= 1
-            || (position as i32 - murphy as i32 - W as i32).abs() <= 1
-            || (position as i32 - murphy as i32 + W as i32).abs() <= 1;
-        if hits_murphy && self.states.g_quit_level_countdown == 0 {
-            self.states.g_quit_level_countdown = 0x40;
-        }
-    }
 }
