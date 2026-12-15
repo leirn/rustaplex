@@ -1095,6 +1095,24 @@ impl Graphics<'_> {
         //drawMouseCursor();
     }
 
+    /// Erases the red disk counter area of the game panel (clearAdditionalInfoInGamePanel).
+    pub fn clear_additional_info_in_game_panel(&mut self) {
+        const SPRITE_HEIGHT: usize = 7;
+        const SRC_X: usize = 272;
+        const SRC_Y: usize = 388;
+        const DST_X: usize = 304;
+        const DST_Y: usize = 14;
+
+        for y in 0..SPRITE_HEIGHT {
+            let src_address = (SRC_Y + y) * K_MOVING_BITMAP_WIDTH + SRC_X;
+            let dst_address = (DST_Y + y) * K_SCREEN_WIDTH + DST_X;
+            for x in 0..K_TILE_SIZE {
+                let color = self.get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address + x);
+                self.set_pixel(DestinationSurface::RenderedBitmap, dst_address + x, color);
+            }
+        }
+    }
+
     pub fn clear_game_panel(&mut self) {
         self.g_panel_rendered_bitmap_data = self.g_panel_decoded_bitmap_data.clone();
     }
@@ -1143,14 +1161,14 @@ impl Graphics<'_> {
         }
     }
 
-    fn draw_moving_sprite_frame_in_level(
+    pub fn draw_moving_sprite_frame_in_level(
         &mut self,
         src_x: usize,
         src_y: usize,
         width: usize,
         height: usize,
-        dst_x: usize,
-        dst_y: usize,
+        dst_x: i32,
+        dst_y: i32,
     ) {
         if self.fast_mode == FastModeType::Ultra {
             return;
@@ -1159,13 +1177,13 @@ impl Graphics<'_> {
         assert!((width % K_TILE_SIZE) == 0);
 
         for y in 0..height {
-            let final_y = (dst_y + y) as i32 - K_LEVEL_EDGE_SIZE as i32;
+            let final_y = dst_y + y as i32 - K_LEVEL_EDGE_SIZE as i32;
 
             if final_y < 0 || final_y >= K_LEVEL_BITMAP_HEIGHT.try_into().unwrap() {
                 continue;
             }
 
-            let final_x = dst_x as i32 - K_LEVEL_EDGE_SIZE as i32;
+            let final_x = dst_x - K_LEVEL_EDGE_SIZE as i32;
             let final_width =
                 std::cmp::min(width as i32, K_LEVEL_BITMAP_WIDTH as i32 - final_x).max(0) as usize;
             let src_address = (src_y + y) * K_MOVING_BITMAP_WIDTH + src_x;
@@ -1192,8 +1210,8 @@ impl Graphics<'_> {
         // - di: coordinates on the screen
         // - si: coordinates on the MOVING.DAT bitmap to draw from?
 
-        let dest_x = (dest_position % K_LEVEL_WIDTH) * K_TILE_SIZE;
-        let dest_y = (dest_position / K_LEVEL_WIDTH) * K_TILE_SIZE;
+        let dest_x = ((dest_position % K_LEVEL_WIDTH) * K_TILE_SIZE) as i32;
+        let dest_y = ((dest_position / K_LEVEL_WIDTH) * K_TILE_SIZE) as i32;
 
         self.draw_moving_sprite_frame_in_level(
             src_x,
