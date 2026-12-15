@@ -18,7 +18,7 @@
 use crate::game::button_borders::{ButtonBorderLineDescriptor, ButtonBorderLineType};
 use crate::game::globals::*;
 use crate::game::video::Video;
-use sdl2::pixels::{Color, Palette};
+use sdl2::pixels::Color;
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::Read;
@@ -63,7 +63,7 @@ impl Graphics<'_> {
         sdl_context: Rc<RefCell<sdl2::Sdl>>,
     ) -> Graphics<'static> {
         let mut graphics = Graphics {
-            video: video,
+            video,
             g_menu_bitmap_data: Box::new([0; K_FULL_SCREEN_BITMAP_LENGTH]),
             g_back_bitmap_data: Box::new([0; K_FULL_SCREEN_BITMAP_LENGTH]),
             g_controls_bitmap_data: Box::new([0; K_FULL_SCREEN_BITMAP_LENGTH]),
@@ -95,7 +95,7 @@ impl Graphics<'_> {
             g_frame_rate_reference_time: 0,
             g_frame_rate: 0.0,
             s_last_frame_time: 0,
-            sdl_context: sdl_context,
+            sdl_context,
             g_render_delta_time: 0,
             fast_mode: FastModeType::None,
 
@@ -122,13 +122,13 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_MENU_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_MENU_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_MENU_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_MENU_DAT_FILENAME));
         let mut data = Vec::new();
         match file.read_to_end(&mut data) {
             Ok(number_of_bytes_read) => {
@@ -139,8 +139,7 @@ impl Graphics<'_> {
             Err(err) => panic!("Error while opening {} : {}", G_MENU_DAT_FILENAME, err),
         }
 
-        self.g_menu_bitmap_data =
-            Box::new(data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap());
+        *self.g_menu_bitmap_data = data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap();
     }
 
     /// Load MOVING.DAT and FIXED.DAT
@@ -154,18 +153,18 @@ impl Graphics<'_> {
             let menu_file_path = Path::new(&path);
             match menu_file_path
                 .try_exists()
-                .expect(format!("Can't check existence of file {}", G_MOVING_DAT_FILENAME).as_str())
+                .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_MOVING_DAT_FILENAME))
             {
                 true => (),
                 false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
             }
             let mut file = File::open(menu_file_path)
-                .expect(format!("Error while opening {}", G_MOVING_DAT_FILENAME).as_str());
+                .unwrap_or_else(|_| panic!("Error while opening {}", G_MOVING_DAT_FILENAME));
 
             for y in 0..K_MOVING_BITMAP_HEIGHT {
                 let mut file_data = [0_u8; K_MOVING_BITMAP_WIDTH / 2];
-                file.read(&mut file_data)
-                    .expect(format!("Error while reading {}", G_MOVING_DAT_FILENAME).as_str());
+                file.read_exact(&mut file_data)
+                    .unwrap_or_else(|_| panic!("Error while reading {}", G_MOVING_DAT_FILENAME));
 
                 for x in 0..K_MOVING_BITMAP_WIDTH {
                     let dest_pixels_address = y * K_MOVING_BITMAP_WIDTH + x;
@@ -173,7 +172,7 @@ impl Graphics<'_> {
                     let source_pixel_bit_position = 7 - (x % 8);
 
                     let b: u8 =
-                        (file_data[source_pixel_address + 0] >> source_pixel_bit_position) & 0x1;
+                        (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                     let g: u8 =
                         (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                     let r: u8 =
@@ -181,7 +180,7 @@ impl Graphics<'_> {
                     let i: u8 =
                         (file_data[source_pixel_address + 120] >> source_pixel_bit_position) & 0x1;
 
-                    let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                    let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                     self.g_moving_decoded_bitmap_data[dest_pixels_address] = final_color;
                 }
@@ -194,17 +193,17 @@ impl Graphics<'_> {
             let menu_file_path = Path::new(&path);
             match menu_file_path
                 .try_exists()
-                .expect(format!("Can't check existence of file {}", G_FIXED_DAT_FILENAME).as_str())
+                .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_FIXED_DAT_FILENAME))
             {
                 true => (),
                 false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
             }
             let mut file = File::open(menu_file_path)
-                .expect(format!("Error while opening {}", G_FIXED_DAT_FILENAME).as_str());
+                .unwrap_or_else(|_| panic!("Error while opening {}", G_FIXED_DAT_FILENAME));
 
             let mut bitmap_data = [0_u8; K_FIXED_BITMAP_WIDTH * K_FIXED_BITMAP_HEIGHT / 2];
-            file.read(&mut bitmap_data)
-                .expect(format!("Error while reading {}", G_FIXED_DAT_FILENAME).as_str());
+            file.read_exact(&mut bitmap_data)
+                .unwrap_or_else(|_| panic!("Error while reading {}", G_FIXED_DAT_FILENAME));
             for y in 0..K_FIXED_BITMAP_HEIGHT {
                 for x in 0..K_FIXED_BITMAP_WIDTH {
                     let dest_pixels_address = y * K_FIXED_BITMAP_WIDTH + x;
@@ -212,7 +211,7 @@ impl Graphics<'_> {
                     let source_pixel_bit_position = 7 - (x % 8);
 
                     let b: u8 =
-                        (bitmap_data[source_pixel_address + 0] >> source_pixel_bit_position) & 0x1;
+                        (bitmap_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                     let g: u8 =
                         (bitmap_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                     let r: u8 =
@@ -221,7 +220,7 @@ impl Graphics<'_> {
                         >> source_pixel_bit_position)
                         & 0x1;
 
-                    let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                    let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                     self.g_fixed_decoded_bitmap_data[dest_pixels_address] = final_color;
                 }
@@ -234,17 +233,17 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_PANEL_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_PANEL_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_PANEL_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_PANEL_DAT_FILENAME));
 
         let mut bitmap_data = [0_u8; K_PANEL_BITMAP_WIDTH * K_PANEL_BITMAP_HEIGHT / 2];
-        file.read(&mut bitmap_data)
-            .expect(format!("Error while reading {}", G_PANEL_DAT_FILENAME).as_str());
+        file.read_exact(&mut bitmap_data)
+            .unwrap_or_else(|_| panic!("Error while reading {}", G_PANEL_DAT_FILENAME));
         for y in 0..K_PANEL_BITMAP_HEIGHT {
             for x in 0..K_PANEL_BITMAP_WIDTH {
                 let dest_pixels_address = y * K_PANEL_BITMAP_WIDTH + x;
@@ -252,7 +251,7 @@ impl Graphics<'_> {
                 let source_pixel_bit_position = 7 - (x % 8);
 
                 let b: u8 =
-                    (bitmap_data[source_pixel_address + 0] >> source_pixel_bit_position) & 0x1;
+                    (bitmap_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (bitmap_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -260,7 +259,7 @@ impl Graphics<'_> {
                 let i: u8 =
                     (bitmap_data[source_pixel_address + 120] >> source_pixel_bit_position) & 0x1;
 
-                let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                 self.g_panel_decoded_bitmap_data[dest_pixels_address] = final_color;
             }
@@ -273,13 +272,13 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_BACK_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_BACK_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_BACK_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_BACK_DAT_FILENAME));
         let mut data = Vec::new();
         match file.read_to_end(&mut data) {
             Ok(number_of_bytes_read) => {
@@ -290,8 +289,7 @@ impl Graphics<'_> {
             Err(err) => panic!("Error while opening {} : {}", G_BACK_DAT_FILENAME, err),
         }
 
-        self.g_back_bitmap_data =
-            Box::new(data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap());
+        *self.g_back_bitmap_data = data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap();
     }
 
     /// Load chars bitmap
@@ -300,13 +298,13 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_CHARS6_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_CHARS6_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_CHARS6_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_CHARS6_DAT_FILENAME));
         let mut data = Vec::new();
         match file.read_to_end(&mut data) {
             Ok(number_of_bytes_read) => {
@@ -316,19 +314,19 @@ impl Graphics<'_> {
             }
             Err(err) => panic!("Error while opening CHAR6.DAT : {}", err),
         }
-        self.g_chars_6_bitmap_font = Box::new(data[0..K_BITMAP_FONT_LENGTH].try_into().unwrap());
+        *self.g_chars_6_bitmap_font = data[0..K_BITMAP_FONT_LENGTH].try_into().unwrap();
 
         let path = format!("{}/{}", RESSOURCES_PATH, G_CHARS8_DAT_FILENAME);
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_CHARS8_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_CHARS8_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_CHARS8_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_CHARS8_DAT_FILENAME));
         let mut data = Vec::new();
         match file.read_to_end(&mut data) {
             Ok(number_of_bytes_read) => {
@@ -338,7 +336,7 @@ impl Graphics<'_> {
             }
             Err(err) => panic!("Error while opening CHARS8.DAT : {}", err),
         }
-        self.g_chars_8_bitmap_font = Box::new(data[0..K_BITMAP_FONT_LENGTH].try_into().unwrap());
+        *self.g_chars_8_bitmap_font = data[0..K_BITMAP_FONT_LENGTH].try_into().unwrap();
     }
 
     pub fn read_and_render_title_dat(&mut self) {
@@ -346,20 +344,20 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_TITLE_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_TITLE_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_TITLE_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_TITLE_DAT_FILENAME));
 
         const K_BYTES_PER_ROW: usize = K_SCREEN_WIDTH / 2;
         let mut file_data = [0_u8; K_BYTES_PER_ROW];
 
         for y in 0..K_SCREEN_HEIGHT {
-            file.read(&mut file_data)
-                .expect(format!("Error while reading {}", G_TITLE_DAT_FILENAME).as_str());
+            file.read_exact(&mut file_data)
+                .unwrap_or_else(|_| panic!("Error while reading {}", G_TITLE_DAT_FILENAME));
 
             for x in 0..K_SCREEN_WIDTH {
                 let dest_pixels_address = y * K_SCREEN_WIDTH + x;
@@ -367,7 +365,7 @@ impl Graphics<'_> {
                 let source_pixel_bit_position = 7 - (x % 8);
 
                 let b: u8 =
-                    (file_data[source_pixel_address + 0] >> source_pixel_bit_position) & 0x1;
+                    (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -375,7 +373,7 @@ impl Graphics<'_> {
                 let i: u8 =
                     (file_data[source_pixel_address + 120] >> source_pixel_bit_position) & 0x1;
 
-                let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                 self.video
                     .borrow_mut()
@@ -389,20 +387,20 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_TITLE1_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_TITLE1_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_TITLE1_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_TITLE1_DAT_FILENAME));
 
         const K_BYTES_PER_ROW: usize = K_SCREEN_WIDTH / 2;
         let mut file_data = [0_u8; K_BYTES_PER_ROW];
 
         for y in 0..K_SCREEN_HEIGHT {
-            file.read(&mut file_data)
-                .expect(format!("Error while reading {}", G_TITLE1_DAT_FILENAME).as_str());
+            file.read_exact(&mut file_data)
+                .unwrap_or_else(|_| panic!("Error while reading {}", G_TITLE1_DAT_FILENAME));
 
             for x in 0..K_SCREEN_WIDTH {
                 let dest_pixels_address = y * K_SCREEN_WIDTH + x;
@@ -410,7 +408,7 @@ impl Graphics<'_> {
                 let source_pixel_bit_position = 7 - (x % 8);
 
                 let b: u8 =
-                    (file_data[source_pixel_address + 0] >> source_pixel_bit_position) & 0x1;
+                    (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -418,7 +416,7 @@ impl Graphics<'_> {
                 let i: u8 =
                     (file_data[source_pixel_address + 120] >> source_pixel_bit_position) & 0x1;
 
-                let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                 self.video
                     .borrow_mut()
@@ -433,20 +431,20 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_TITLE2_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_TITLE2_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_TITLE2_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_TITLE2_DAT_FILENAME));
 
         const K_BYTES_PER_ROW: usize = K_SCREEN_WIDTH / 2;
         let mut file_data = [0_u8; K_BYTES_PER_ROW];
 
         for y in 0..K_SCREEN_HEIGHT {
-            file.read(&mut file_data)
-                .expect(format!("Error while reading {}", G_TITLE2_DAT_FILENAME).as_str());
+            file.read_exact(&mut file_data)
+                .unwrap_or_else(|_| panic!("Error while reading {}", G_TITLE2_DAT_FILENAME));
 
             for x in 0..K_SCREEN_WIDTH {
                 let dest_pixels_address = y * K_SCREEN_WIDTH + x;
@@ -454,7 +452,7 @@ impl Graphics<'_> {
                 let source_pixel_bit_position = 7 - (x % 8);
 
                 let b: u8 =
-                    (file_data[source_pixel_address + 0] >> source_pixel_bit_position) & 0x1;
+                    (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -462,7 +460,7 @@ impl Graphics<'_> {
                 let i: u8 =
                     (file_data[source_pixel_address + 120] >> source_pixel_bit_position) & 0x1;
 
-                let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                 self.g_title2_decoded_bitmap_data[dest_pixels_address] = final_color;
             }
@@ -475,13 +473,13 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_GFX_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_GFX_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_GFX_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_GFX_DAT_FILENAME));
         let mut data = Vec::new();
         match file.read_to_end(&mut data) {
             Ok(number_of_bytes_read) => {
@@ -492,7 +490,7 @@ impl Graphics<'_> {
             Err(err) => panic!("Error while opening {} : {}", G_GFX_DAT_FILENAME, err),
         }
 
-        self.g_gfx_bitmap_data = Box::new(data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap());
+        *self.g_gfx_bitmap_data = data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap();
     }
 
     pub fn convert_palette_data_to_palette(palette_data: ColorPaletteData) -> ColorPalette {
@@ -505,7 +503,7 @@ impl Graphics<'_> {
             a: 0,
         }; K_NUMBER_OF_COLORS];
         for i in 0..K_NUMBER_OF_COLORS {
-            palette[i].r = palette_data[i * 4 + 0] << k_exponent;
+            palette[i].r = palette_data[(i * 4)] << k_exponent;
             palette[i].g = palette_data[i * 4 + 1] << k_exponent;
             palette[i].b = palette_data[i * 4 + 2] << k_exponent;
             palette[i].a = palette_data[i * 4 + 3] << k_exponent;
@@ -519,14 +517,14 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_PALETTES_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_PALETTES_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
 
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_PALETTES_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_PALETTES_DAT_FILENAME));
 
         for i in 0..K_NUMBER_OF_PALETTES {
             let mut palette: ColorPaletteData = [0; K_PALETTE_DATA_SIZE];
@@ -597,13 +595,13 @@ impl Graphics<'_> {
         let menu_file_path = Path::new(&path);
         match menu_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_CONTROLS_DAT_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_CONTROLS_DAT_FILENAME))
         {
             true => (),
             false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
         }
         let mut file = File::open(menu_file_path)
-            .expect(format!("Error while opening {}", G_CONTROLS_DAT_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_CONTROLS_DAT_FILENAME));
         let mut data = Vec::new();
         match file.read_to_end(&mut data) {
             Ok(number_of_bytes_read) => {
@@ -614,8 +612,7 @@ impl Graphics<'_> {
             Err(err) => panic!("Error while opening {} : {}", G_CONTROLS_DAT_FILENAME, err),
         }
 
-        self.g_controls_bitmap_data =
-            Box::new(data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap());
+        *self.g_controls_bitmap_data = data[0..K_FULL_SCREEN_BITMAP_LENGTH].try_into().unwrap();
     }
 
     pub fn video_loop(&mut self) {
@@ -690,7 +687,7 @@ impl Graphics<'_> {
         color: u8,
         text: String,
     ) {
-        if text.len() == 0 {
+        if text.is_empty() {
             return;
         }
         for idx in 0..text.len() {
@@ -729,7 +726,7 @@ impl Graphics<'_> {
         color: u8,
         text: String,
     ) {
-        if text.len() == 0 {
+        if text.is_empty() {
             return;
         }
         for idx in 0..text.len() {
@@ -771,7 +768,7 @@ impl Graphics<'_> {
         color: u8,
         text: String,
     ) {
-        if text.len() == 0 {
+        if text.is_empty() {
             return;
         }
 
@@ -934,12 +931,12 @@ impl Graphics<'_> {
 
         let copy_offset = K_EDGE_TOP_Y as usize * K_SCREEN_WIDTH;
         //memcpy(gScreenPixels + copyOffset, gTitle2DecodedBitmapData + copyOffset, sizeof(gTitle2DecodedBitmapData) - copyOffset);
-        for i in 0..(K_FULL_SCREEN_FRAMEBUFFER_LENGTH - copy_offset) {
+        for _i in 0..(K_FULL_SCREEN_FRAMEBUFFER_LENGTH - copy_offset) {
             let color = self.video.borrow_mut().get_pixel(copy_offset);
             self.video.borrow_mut().set_pixel(copy_offset, color); // Move panel edge
         }
 
-        let title2_palette = Graphics::convert_palette_data_to_palette(G_TITLE2_PALETTE_DATA);
+        let _title2_palette = Graphics::convert_palette_data_to_palette(G_TITLE2_PALETTE_DATA);
         self.fade_to_palette(PaletteType::Title2);
     }
 
@@ -951,7 +948,7 @@ impl Graphics<'_> {
                 let source_pixel_address = y * K_SCREEN_WIDTH / 2 + x / 8;
                 let source_pixel_bit_position = 7 - (x % 8);
 
-                let b = (self.g_menu_bitmap_data[source_pixel_address + 0]
+                let b = (self.g_menu_bitmap_data[source_pixel_address]
                     >> source_pixel_bit_position)
                     & 0x1;
                 let g = (self.g_menu_bitmap_data[source_pixel_address + 40]
@@ -964,7 +961,7 @@ impl Graphics<'_> {
                     >> source_pixel_bit_position)
                     & 0x1;
 
-                let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                 self.video
                     .borrow_mut()
@@ -977,16 +974,16 @@ impl Graphics<'_> {
         match palette {
             PaletteType::Black => G_BLACK_PALETTE,
             PaletteType::Title => {
-                let palette = Graphics::convert_palette_data_to_palette(G_TITLE_PALETTE_DATA);
-                palette
+                
+                Graphics::convert_palette_data_to_palette(G_TITLE_PALETTE_DATA)
             }
             PaletteType::Title1 => {
-                let palette = Graphics::convert_palette_data_to_palette(G_TITLE1_PALETTE_DATA);
-                palette
+                
+                Graphics::convert_palette_data_to_palette(G_TITLE1_PALETTE_DATA)
             }
             PaletteType::Title2 => {
-                let palette = Graphics::convert_palette_data_to_palette(G_TITLE2_PALETTE_DATA);
-                palette
+                
+                Graphics::convert_palette_data_to_palette(G_TITLE2_PALETTE_DATA)
             }
             PaletteType::InformationScreenPalette => self.g_palettes[0],
             PaletteType::GamePalette => self.g_palettes[1],
@@ -1002,7 +999,7 @@ impl Graphics<'_> {
 
     fn set_palette_data(&mut self, palette: ColorPalette) {
         self.video.borrow_mut().set_color_palette(palette);
-        self.g_current_palette = palette.clone();
+        self.g_current_palette = palette;
     }
 
     pub fn draw_back_background(&mut self) {
@@ -1037,7 +1034,7 @@ impl Graphics<'_> {
                 let source_pixel_address = y * K_SCREEN_WIDTH / 2 + x / 8;
                 let source_pixel_bit_position = 7 - (x % 8);
 
-                let b = (self.get_pixel_from_bitmap(bitmap, source_pixel_address + 0)
+                let b = (self.get_pixel_from_bitmap(bitmap, source_pixel_address)
                     >> source_pixel_bit_position)
                     & 0x1;
                 let g = (self.get_pixel_from_bitmap(bitmap, source_pixel_address + 40)
@@ -1050,7 +1047,7 @@ impl Graphics<'_> {
                     >> source_pixel_bit_position)
                     & 0x1;
 
-                let final_color = (b << 0) | (g << 1) | (r << 2) | (i << 3);
+                let final_color = b | (g << 1) | (r << 2) | (i << 3);
 
                 self.set_pixel(dest, dest_pixel_address, final_color);
             }
@@ -1149,7 +1146,7 @@ impl Graphics<'_> {
         );
 
         for y in 0..panel_height {
-            let src_address = y as usize * K_PANEL_BITMAP_WIDTH;
+            let src_address = y * K_PANEL_BITMAP_WIDTH;
             let dst_address = (viewport_height + y) * K_SCREEN_WIDTH;
 
             for i in 0..K_PANEL_BITMAP_WIDTH {
@@ -1182,7 +1179,7 @@ impl Graphics<'_> {
             }
 
             let final_x = dst_x as i32 - K_LEVEL_EDGE_SIZE as i32;
-            let final_width =
+            let _final_width =
                 std::cmp::min(width as i32, K_LEVEL_BITMAP_WIDTH as i32 - final_x) as usize;
             let src_address = (src_y + y) * K_MOVING_BITMAP_WIDTH + src_x;
             let dst_address = (final_y * K_LEVEL_BITMAP_WIDTH as i32 + final_x) as usize;

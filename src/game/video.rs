@@ -109,7 +109,7 @@ impl Video<'_> {
 
         let texture_aspect_ratio;
         if self.g_scaling_mode == ScalingMode::ScalingModeAspectCorrect {
-            texture_aspect_ratio = 4 as f64 / 3 as f64;
+            texture_aspect_ratio = 4_f64 / 3_f64;
         } else {
             texture_aspect_ratio = TEXTURE_ASPECT_RATIO;
         }
@@ -222,7 +222,7 @@ impl Video<'_> {
     }
 
     pub fn set_color_palette(&mut self, palette: ColorPalette) {
-        self.g_color_palette = palette.clone();
+        self.g_color_palette = palette;
         let palette = Palette::with_colors(&palette).unwrap();
         self.g_screen_surface.set_palette(&palette).unwrap();
     }

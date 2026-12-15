@@ -40,8 +40,7 @@ impl LevelManager {
 
     pub fn read_levels_lst(&mut self) {
         // Re-init g_level_list_data
-        self.g_level_list_data =
-            Box::new([(); K_NUMBER_OF_LEVEL_WITH_PADDING].map(|_| Box::new(Level::new())));
+        *self.g_level_list_data = [(); K_NUMBER_OF_LEVEL_WITH_PADDING].map(|_| Box::new(Level::new()));
         self.g_level_list_data[K_LAST_LEVEL_INDEX].name =
             String::from("- REPLAY SKIPPED LEVELS!! -");
         self.g_level_list_data[K_LAST_LEVEL_INDEX + 1].name =
@@ -49,36 +48,26 @@ impl LevelManager {
 
         let path = format!("{}/{}", RESSOURCES_PATH, self.g_levels_dat_filename);
         let level_lst_file_path = Path::new(&path);
-        match level_lst_file_path.try_exists().expect(
-            format!(
-                "Can't check existence of file {}",
-                self.g_levels_dat_filename
-            )
-            .as_str(),
-        ) {
+        match level_lst_file_path.try_exists().unwrap_or_else(|_| panic!("Can't check existence of file {}",
+                self.g_levels_dat_filename)) {
             true => (),
             false => panic!("{:?} doesn't exists", level_lst_file_path.canonicalize()),
         }
         let mut file = File::open(level_lst_file_path)
-            .expect(format!("Error while opening {}", self.g_levels_dat_filename).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", self.g_levels_dat_filename));
 
         let mut file_data = [0_u8; K_LEVEL_DATA_LENGTH];
 
         for i in 0..K_NUMBER_OF_LEVELS {
             let seek_offset = i * K_LEVEL_DATA_LENGTH;
-            file.seek(SeekFrom::Start(seek_offset as u64)).expect(
-                format!(
-                    "Error while seeking offset {} in {}",
-                    seek_offset, G_LEVELS_LST_FILENAME
-                )
-                .as_str(),
-            );
-            file.read(&mut file_data)
-                .expect(format!("Error while reading {}", G_LEVELS_LST_FILENAME).as_str());
+            file.seek(SeekFrom::Start(seek_offset as u64)).unwrap_or_else(|_| panic!("Error while seeking offset {} in {}",
+                    seek_offset, G_LEVELS_LST_FILENAME));
+            file.read_exact(&mut file_data)
+                .unwrap_or_else(|_| panic!("Error while reading {}", G_LEVELS_LST_FILENAME));
 
             let level = Level::from_raw(i, file_data);
 
-            self.g_level_list_data[i] = Box::new(level);
+            *self.g_level_list_data[i] = level;
         }
     }
 }

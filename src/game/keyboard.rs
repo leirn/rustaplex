@@ -310,7 +310,7 @@ impl AddAssign<UserInput> for UserInput {
             *self = UserInput::SpaceDown;
         } else if value == 8 {
             *self = UserInput::SpaceRight;
-        } else if value == 0 {
+        } else if value == 9 {
             *self = UserInput::SpaceOnly;
         }
     }

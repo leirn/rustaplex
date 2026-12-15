@@ -128,14 +128,14 @@ impl DemoManager {
         }
     }
 
-    pub fn get_level_number_from_original_demo_file(&self, file: File, file_length: u64) -> usize {
+    pub fn get_level_number_from_original_demo_file(&self, _file: File, _file_length: u64) -> usize {
         0
     }
 
     pub fn prepare_demo_recording_filename(&mut self) {
-        if self.g_levels_dat_filename[8..10] == String::from("00") {
+        if self.g_levels_dat_filename[8..10] == *"00" {
             self.g_sp_demo_filename.replace_range(2..4, "--");
-        } else if self.g_levels_dat_filename[8..10] == String::from("AT") {
+        } else if self.g_levels_dat_filename[8..10] == *"AT" {
             self.g_sp_demo_filename.replace_range(2..4, "00");
         }
     }
@@ -154,7 +154,7 @@ impl DemoManager {
             if self.g_is_sp_demo_available_to_run == 1 {
                 filename = self.demo_file_name.as_str();
             } else {
-                let value = ('0' as u8 + i as u8) as char;
+                let value = (b'0' + i as u8) as char;
                 self.g_demo0_bin_filename
                     .replace_range(4..5, String::from(value).as_str());
             }
@@ -162,13 +162,13 @@ impl DemoManager {
             let file_path = Path::new(filename);
             match file_path
                 .try_exists()
-                .expect(format!("Can't check existence of file {}", filename).as_str())
+                .unwrap_or_else(|_| panic!("Can't check existence of file {}", filename))
             {
                 true => (),
                 false => return i as u8,
             }
             let mut file =
-                File::open(file_path).expect(format!("Error while opening {}", filename).as_str());
+                File::open(file_path).unwrap_or_else(|_| panic!("Error while opening {}", filename));
 
             if self.g_is_sp_demo_available_to_run == 1 {
                 // Select demo from command line not implemented
@@ -219,27 +219,23 @@ impl DemoManager {
                     return i as u8;
                 }
             }
-            self.g_demos.demo_data[self.g_demo_current_input_index as usize] =
-                self.g_demos.demo_data[self.g_demo_current_input_index as usize] & 0x7f; // this removes the MSB from the levelNumber that was added in the speed fix mods
+            self.g_demos.demo_data[self.g_demo_current_input_index as usize] &= 0x7f; // this removes the MSB from the levelNumber that was added in the speed fix mods
             let is_zero = self.g_selected_original_demo_level_number == 0;
             self.g_selected_original_demo_level_number = 0;
             if is_zero {
-                self.g_demos.demo_data[self.g_demo_current_input_index as usize] =
-                    self.g_demos.demo_data[self.g_demo_current_input_index as usize] | 0x80;
+                self.g_demos.demo_data[self.g_demo_current_input_index as usize] |= 0x80;
                 // This sets the MSB?? maybe the "interpreter" later needs it
             }
 
             let demo_last_byte_index =
                 self.g_demo_current_input_index as usize + number_of_demo_bytes_read - 1;
-            if demo_last_byte_index == 0xffff // this would mean bx was 0. is this possible?
+            if (demo_last_byte_index == 0xffff // this would mean bx was 0. is this possible?
                 || number_of_demo_bytes_read <= 1 // this means the demo is empty (only has levelNumber or nothing)
-                || self.g_demos.demo_data[demo_last_byte_index] != 0xff
-            {
-                if demo_last_byte_index < K_BASE_DEMO_SIZE {
+                || self.g_demos.demo_data[demo_last_byte_index] != 0xff)
+                && demo_last_byte_index < K_BASE_DEMO_SIZE {
                     number_of_demo_bytes_read += 1;
                     self.g_demos.demo_data[demo_last_byte_index + 1] = 0xff;
                 }
-            }
 
             self.g_demos.demo_first_indices[i] = self.g_demo_current_input_index;
             self.g_demo_current_input_index += number_of_demo_bytes_read as u16;

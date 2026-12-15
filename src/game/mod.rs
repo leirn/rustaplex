@@ -15,6 +15,9 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
+// Port in progress: many items mirror open-supaplex and are not wired yet.
+#![allow(dead_code)]
+
 pub mod animation;
 mod button_borders;
 mod demo;
@@ -103,13 +106,13 @@ impl Files {
         );
 
         if current_suffix == "ST" {
-            current_suffix == "IN";
+            current_suffix = "IN";
         }
 
         self.demo_bin = format!("{}{}", self.demo_bin.get(0..7).unwrap(), current_suffix);
 
         if current_suffix == "IN" {
-            current_suffix == "AV";
+            current_suffix = "AV";
         }
 
         self.savegame = format!("{}{}", self.savegame.get(0..0xa).unwrap(), current_suffix);
@@ -181,8 +184,8 @@ impl Game<'_> {
             sounds: Sounds::new(sdl_context.clone()),
             video: video.clone(),
             graphics: Graphics::init(video.clone(), sdl_context.clone()),
-            events: events,
-            sdl_context: sdl_context,
+            events,
+            sdl_context,
             g_random_generator_seed: 0,
             g_player_list_data: Box::new([(); K_NUMBER_OF_PLAYERS].map(|_|Box::new( PlayerEntry::new()))),
             g_hall_of_fame_data: Box::new([(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES]
@@ -214,8 +217,8 @@ impl Game<'_> {
             byte_59B83: false,
             g_level_failed: false,
             button_states: ButtonStatus::default(),
-            keyboard: keyboard,
-            input: input,
+            keyboard,
+            input,
             g_level_list_throttle_current_counter: 0,
             g_level_list_throttle_next_counter: 0,
             g_player_list_throttle_current_counter: 0,
@@ -291,7 +294,7 @@ impl Game<'_> {
         log::info!("Starting game main loop");
 
         let mut should_quit_the_game = false;
-        let mut level_number_forced_to_load = 0_u8;
+        let _level_number_forced_to_load = 0_u8;
         while !should_quit_the_game {
             self.demo_manager.prepare_demo_recording_filename();
             let mut level_number_forced_to_load = 0_u8;
@@ -353,7 +356,7 @@ impl Game<'_> {
                 .draw_current_level_viewport(self.states.g_current_panel_height); // Added by open-supaplex
             self.graphics.fade_to_palette(PaletteType::GamePalette); // At this point the screen fades in and shows the game
 
-            if self.sounds.is_music_enabled == false {
+            if !self.sounds.is_music_enabled {
                 self.sounds.stop_music();
             }
 
@@ -692,18 +695,13 @@ impl Game<'_> {
     fn read_hall_fame_lst(&mut self) {
         let path = format!("{}/{}", RESSOURCES_PATH, G_HALL_OF_FAME_LST_FILENAME);
         let hof_lst_file_path = Path::new(&path);
-        match hof_lst_file_path.try_exists().expect(
-            format!(
-                "Can't check existence of file {}",
-                G_HALL_OF_FAME_LST_FILENAME
-            )
-            .as_str(),
-        ) {
+        match hof_lst_file_path.try_exists().unwrap_or_else(|_| panic!("Can't check existence of file {}",
+                G_HALL_OF_FAME_LST_FILENAME)) {
             true => (),
             false => return, // No player file found
         }
         let mut file = File::open(hof_lst_file_path)
-            .expect(format!("Error while opening {}", G_HALL_OF_FAME_LST_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_HALL_OF_FAME_LST_FILENAME));
 
         let mut player_data: [u8; K_HALL_OF_FAME_ENTRY_SIZE] = [0; K_HALL_OF_FAME_ENTRY_SIZE];
         for i in 0..K_NUMBER_OF_HALL_OF_FAME_ENTRIES {
@@ -712,7 +710,7 @@ impl Game<'_> {
                 Err(_) => return, // No more players to load
             }
 
-            self.g_hall_of_fame_data[i] = Box::new(HallOfFameEntry::from(player_data));
+            *self.g_hall_of_fame_data[i] = HallOfFameEntry::from(player_data);
         }
     }
 
@@ -722,13 +720,13 @@ impl Game<'_> {
         let player_lst_file_path = Path::new(&path);
         match player_lst_file_path
             .try_exists()
-            .expect(format!("Can't check existence of file {}", G_PLAYERS_LST_FILENAME).as_str())
+            .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_PLAYERS_LST_FILENAME))
         {
             true => (),
             false => return, // No player file found
         }
         let mut file = File::open(player_lst_file_path)
-            .expect(format!("Error while opening {}", G_PLAYERS_LST_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_PLAYERS_LST_FILENAME));
 
         let mut player_data: [u8; K_PLAYER_ENTRY_SIZE] = [0; K_PLAYER_ENTRY_SIZE];
         for i in 0..K_NUMBER_OF_PLAYERS {
@@ -737,7 +735,7 @@ impl Game<'_> {
                 Err(_) => return, // No more players to load
             }
 
-            self.g_player_list_data[i] = Box::new(PlayerEntry::from(player_data));
+            *self.g_player_list_data[i] = PlayerEntry::from(player_data);
         }
     }
 
@@ -818,13 +816,8 @@ impl Game<'_> {
     fn read_config(&mut self) {
         let path = format!("{}/{}", RESSOURCES_PATH, G_CONFIG_FILE_NAME);
         let cfg_file_path = Path::new(&path);
-        match cfg_file_path.try_exists().expect(
-            format!(
-                "Can't check existence of file {}",
-                G_HALL_OF_FAME_LST_FILENAME
-            )
-            .as_str(),
-        ) {
+        match cfg_file_path.try_exists().unwrap_or_else(|_| panic!("Can't check existence of file {}",
+                G_HALL_OF_FAME_LST_FILENAME)) {
             true => (),
             false => {
                 self.default_config();
@@ -959,14 +952,13 @@ impl Game<'_> {
     }
 
     fn prepare_level_data_for_current_player(&mut self) {
-        let mut current_player_entry =
+        let current_player_entry =
             &mut (self.g_player_list_data[self.states.g_current_player_index]);
 
-        let current_player_level_state = current_player_entry.level_state;
+        let _current_player_level_state = current_player_entry.level_state;
 
         // Sets everything to 6 which seems to mean all levels are blocked
-        self.states.g_current_player_padded_level_data =
-            Box::new([K_SKIPPED_LEVEL_ENTRY_COLOR; K_NUMBER_OF_LEVEL_WITH_PADDING]);
+        *self.states.g_current_player_padded_level_data = [K_SKIPPED_LEVEL_ENTRY_COLOR; K_NUMBER_OF_LEVEL_WITH_PADDING];
         for i in 0..K_NUMBER_OF_LEVELS {
             self.states
                 .set_g_current_player_level_data(i, K_BLOCKED_LEVEL_ENTRY_COLOR);
@@ -1040,11 +1032,10 @@ impl Game<'_> {
             self.states.g_current_selected_level_index = next_level_to_play;
         }
 
-        if next_level_to_play == 1 {
-            if current_player_entry.name == String::from("--------") {
+        if next_level_to_play == 1
+            && current_player_entry.name == "--------" {
                 next_level_to_play = 0;
             }
-        }
 
         current_player_entry.next_level_to_play = next_level_to_play;
     }
@@ -1060,28 +1051,20 @@ impl Game<'_> {
                 current_player.name.clone(),
             );
 
-        let mut prev_player_name = String::from("");
-
-        if self.states.g_current_player_index <= 0 {
-            prev_player_name = String::from("        "); // just 8 spaces :shrug:
+        let prev_player_name = if self.states.g_current_player_index == 0 {
+            String::from("        ") // just 8 spaces :shrug:
         } else {
-            prev_player_name = self.g_player_list_data[self.states.g_current_player_index - 1]
-                .name
-                .clone();
-        }
+            self.g_player_list_data[self.states.g_current_player_index - 1].name.clone()
+        };
 
         self.graphics
             .draw_text_with_chars6_font_with_opaque_background(16, 155, 8, prev_player_name);
 
-        let mut next_player_name = String::from("");
-
-        if self.states.g_current_player_index >= K_NUMBER_OF_PLAYERS - 1 {
-            next_player_name = String::from("        "); // just 8 spaces :shrug:
+        let next_player_name = if self.states.g_current_player_index >= K_NUMBER_OF_PLAYERS - 1 {
+            String::from("        ") // just 8 spaces :shrug:
         } else {
-            next_player_name = self.g_player_list_data[self.states.g_current_player_index + 1]
-                .name
-                .clone();
-        }
+            self.g_player_list_data[self.states.g_current_player_index + 1].name.clone()
+        };
 
         self.graphics
             .draw_text_with_chars6_font_with_opaque_background(16, 173, 8, next_player_name);
@@ -1200,7 +1183,7 @@ impl Game<'_> {
                 self.handle_demo_option_click();
             }
 
-            if self.states.g_should_leave_main_menu != false {
+            if self.states.g_should_leave_main_menu {
                 self.states.g_should_leave_main_menu = false;
                 break;
             }
@@ -1219,24 +1202,24 @@ impl Game<'_> {
             //drawMouseCursor();
             self.draw_main_menum_button_borders();
             self.update_user_input();
-            if self.button_states.g_player_list_down_button_pressed != false
-                || self.button_states.g_player_list_up_button_pressed != false
+            if self.button_states.g_player_list_down_button_pressed
+                || self.button_states.g_player_list_up_button_pressed
             {
                 self.button_states.g_player_list_button_pressed = true;
             }
 
             self.button_states.g_player_list_down_button_pressed = false;
             self.button_states.g_player_list_up_button_pressed = false;
-            if self.button_states.g_ranking_list_down_button_pressed != false
-                || self.button_states.g_ranking_list_up_button_pressed != false
+            if self.button_states.g_ranking_list_down_button_pressed
+                || self.button_states.g_ranking_list_up_button_pressed
             {
                 self.button_states.g_ranking_list_button_pressed = true;
             }
 
             self.button_states.g_ranking_list_down_button_pressed = false;
             self.button_states.g_ranking_list_up_button_pressed = false;
-            if self.button_states.g_level_list_down_button_pressed != false
-                || self.button_states.g_level_list_up_button_pressed != false
+            if self.button_states.g_level_list_down_button_pressed
+                || self.button_states.g_level_list_up_button_pressed
             {
                 self.button_states.g_level_list_button_pressed = true;
             }
@@ -1270,13 +1253,13 @@ impl Game<'_> {
             } else if self.keyboard.borrow_mut().g_is_f10_key_pressed {
                 self.play_demo(9);
             } else if self.keyboard.borrow_mut().g_is_numpad_divide_pressed
-                && self.demo_manager.demo_file_name.len() != 0
+                && !self.demo_manager.demo_file_name.is_empty()
                 && self.demo_manager.file_is_demo
             {
                 self.demo_manager.g_is_sp_demo_available_to_run = 1;
                 self.play_demo(0);
             } else if self.keyboard.borrow_mut().g_is_f12_key_pressed
-                && self.demo_manager.demo_file_name.len() != 0
+                && !self.demo_manager.demo_file_name.is_empty()
             {
                 self.demo_manager.g_is_sp_demo_available_to_run = 1;
                 self.states.g_should_leave_main_menu = true;
@@ -1589,7 +1572,7 @@ impl Game<'_> {
 
     fn scroll_left_to_main_menu(&mut self) {
         let current_screen_pixels = self.graphics.video.borrow_mut().get_screen_pixels();
-        let menu_screen_pixels = self.graphics.video.borrow_mut().get_screen_pixels(); // Appel en double?
+        let _menu_screen_pixels = self.graphics.video.borrow_mut().get_screen_pixels(); // Appel en double?
 
         self.graphics.draw_menu_background();
         self.g_should_autoselect_next_level_to_play = false;
@@ -1601,7 +1584,7 @@ impl Game<'_> {
 
         const K_NUMBER_OF_STEPS: u32 = 80;
 
-        let mut k_animation_duration: u32 = K_NUMBER_OF_STEPS * 1000 / 70; // ~571 ms
+        let k_animation_duration: u32 = K_NUMBER_OF_STEPS * 1000 / 70; // ~571 ms
         let mut animation_time = 0;
 
         self.graphics.start_tracking_tender_delta_time();
@@ -1621,7 +1604,7 @@ impl Game<'_> {
                 // Main menu side
                 for x in 0..(K_SCREEN_WIDTH - limit_from_right) {
                     let color =
-                        menu_screen_pixels[y * K_SCREEN_WIDTH + x + limit_from_right as usize];
+                        menu_screen_pixels[y * K_SCREEN_WIDTH + x + limit_from_right];
                     self.graphics
                         .video
                         .borrow_mut()
@@ -1631,7 +1614,7 @@ impl Game<'_> {
                 // GFX background side
                 for x in limit_from_left..K_SCREEN_WIDTH {
                     let color =
-                        current_screen_pixels[y * K_SCREEN_WIDTH + x - limit_from_left as usize];
+                        current_screen_pixels[y * K_SCREEN_WIDTH + x - limit_from_left];
                     self.graphics
                         .video
                         .borrow_mut()
@@ -1700,8 +1683,8 @@ impl Game<'_> {
     fn draw_main_menum_button_borders(&mut self) {
         let mut color = 0;
 
-        if self.button_states.g_player_list_button_pressed != false {
-            if self.button_states.g_player_list_up_button_pressed == false {
+        if self.button_states.g_player_list_button_pressed {
+            if !self.button_states.g_player_list_up_button_pressed {
                 color = 7;
             } else {
                 color = 0xD; // 13
@@ -1709,7 +1692,7 @@ impl Game<'_> {
 
             self.graphics
                 .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[0], color);
-            if self.button_states.g_player_list_up_button_pressed == false {
+            if !self.button_states.g_player_list_up_button_pressed {
                 color = 0xD; // 13
             } else {
                 color = 7;
@@ -1717,14 +1700,14 @@ impl Game<'_> {
 
             self.graphics
                 .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[1], color);
-            if self.button_states.g_player_list_down_button_pressed == false {
+            if !self.button_states.g_player_list_down_button_pressed {
                 color = 7;
             } else {
                 color = 0xD; // 13
             }
             self.graphics
                 .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[2], color);
-            if self.button_states.g_player_list_down_button_pressed == false {
+            if !self.button_states.g_player_list_down_button_pressed {
                 color = 0xD; // 13
             } else {
                 color = 7;
@@ -1735,8 +1718,8 @@ impl Game<'_> {
             self.button_states.g_player_list_button_pressed = false;
         }
 
-        if self.button_states.g_ranking_list_button_pressed != false {
-            if self.button_states.g_ranking_list_up_button_pressed == false {
+        if self.button_states.g_ranking_list_button_pressed {
+            if !self.button_states.g_ranking_list_up_button_pressed {
                 color = 7;
             } else {
                 color = 0xD; // 13
@@ -1744,7 +1727,7 @@ impl Game<'_> {
 
             self.graphics
                 .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[4], color);
-            if self.button_states.g_ranking_list_up_button_pressed == false {
+            if !self.button_states.g_ranking_list_up_button_pressed {
                 color = 0xD;
             } else {
                 color = 7;
@@ -1752,7 +1735,7 @@ impl Game<'_> {
 
             self.graphics
                 .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[5], color);
-            if self.button_states.g_ranking_list_down_button_pressed == false {
+            if !self.button_states.g_ranking_list_down_button_pressed {
                 color = 7;
             } else {
                 color = 0xD;
@@ -1760,7 +1743,7 @@ impl Game<'_> {
 
             self.graphics
                 .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[6], color);
-            if self.button_states.g_ranking_list_down_button_pressed == false {
+            if !self.button_states.g_ranking_list_down_button_pressed {
                 color = 0xD;
             } else {
                 color = 7;
@@ -1771,10 +1754,10 @@ impl Game<'_> {
             self.button_states.g_ranking_list_button_pressed = false;
         }
 
-        if self.button_states.g_level_list_button_pressed == false {
+        if !self.button_states.g_level_list_button_pressed {
             return;
         }
-        if self.button_states.g_level_list_up_button_pressed == false {
+        if !self.button_states.g_level_list_up_button_pressed {
             color = 7;
         } else {
             color = 0xD;
@@ -1782,7 +1765,7 @@ impl Game<'_> {
 
         self.graphics
             .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[8], color);
-        if self.button_states.g_level_list_up_button_pressed == false {
+        if !self.button_states.g_level_list_up_button_pressed {
             color = 0xD;
         } else {
             color = 7;
@@ -1790,7 +1773,7 @@ impl Game<'_> {
 
         self.graphics
             .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[9], color);
-        if self.button_states.g_level_list_down_button_pressed == false {
+        if !self.button_states.g_level_list_down_button_pressed {
             color = 7;
         } else {
             color = 0xD;
@@ -1798,7 +1781,7 @@ impl Game<'_> {
 
         self.graphics
             .draw_main_menu_button_border(K_MAIN_MENU_BUTTON_BORDERS[10], color);
-        if self.button_states.g_level_list_down_button_pressed == false {
+        if !self.button_states.g_level_list_down_button_pressed {
             color = 0xD;
         } else {
             color = 7;
@@ -1877,7 +1860,7 @@ impl Game<'_> {
             self.update_keyboard_state();
             {
                 let is_any_key_pressed = self.keyboard.borrow_mut().is_any_key_pressed();
-                if is_any_key_pressed == false {
+                if !is_any_key_pressed {
                     last_pressed_character = '\0';
                     continue;
                 }
@@ -2024,7 +2007,7 @@ impl Game<'_> {
         let current_player_name = self.g_player_list_data[self.states.g_current_player_index]
             .name
             .clone();
-        if current_player_name == "--------".to_string() {
+        if current_player_name == "--------" {
             self.draw_text_with_chars6_font_with_opaque_background_if_possible(
                 168,
                 127,
@@ -2057,7 +2040,7 @@ impl Game<'_> {
             && mouse_x <= ok_button_descriptor.end_x
             && mouse_y <= ok_button_descriptor.end_y
         {
-            self.g_player_list_data[self.states.g_current_player_index] = Box::new(PlayerEntry::new());
+            *self.g_player_list_data[self.states.g_current_player_index] = PlayerEntry::new();
         }
 
         self.draw_text_with_chars6_font_with_opaque_background_if_possible(
@@ -2099,8 +2082,8 @@ impl Game<'_> {
             }
         }
 
-        if self.g_is_debug_mode_enabled == false {
-            if number_of_skipped_levels >= 3 {
+        if !self.g_is_debug_mode_enabled
+            && number_of_skipped_levels >= 3 {
                 self.draw_text_with_chars6_font_with_opaque_background_if_possible(
                     168,
                     127,
@@ -2109,7 +2092,6 @@ impl Game<'_> {
                 );
                 return;
             }
-        }
 
         if self
             .states
@@ -2186,7 +2168,7 @@ impl Game<'_> {
         log::info!("handle_statistics_option_click");
         let current_player_entry =
             self.g_player_list_data[self.states.g_current_player_index].clone();
-        if current_player_entry.name == "--------".to_string() {
+        if current_player_entry.name == "--------" {
             self.draw_text_with_chars6_font_with_opaque_background_if_possible(
                 168,
                 127,
@@ -2270,7 +2252,7 @@ impl Game<'_> {
             total_minutes += 1;
         }
 
-        let average_time_string = "000.0";
+        let _average_time_string = "000.0";
         let average_minutes_whole = total_minutes / current_player_entry.next_level_to_play as u32;
         let average_minutes_fraction =
             total_minutes % current_player_entry.next_level_to_play as u32;
@@ -2419,7 +2401,7 @@ impl Game<'_> {
             {
                 break;
             }
-            if self.should_quit_option_menu == true {
+            if self.should_quit_option_menu {
                 break;
             }
             if mouse_status.button_status == MOUSE_BUTTON_LEFT {
@@ -2557,7 +2539,7 @@ impl Game<'_> {
             self.g_ranking_list_throttle_current_counter -= 1;
         }
 
-        if self.g_is_forced_cheat_mode == false && self.current_ranking_index > 0 {
+        if !self.g_is_forced_cheat_mode && self.current_ranking_index > 0 {
             self.current_ranking_index -= 1;
         }
 
@@ -2581,7 +2563,7 @@ impl Game<'_> {
             self.g_ranking_list_throttle_current_counter -= 1;
         }
 
-        if self.g_is_forced_cheat_mode == false
+        if !self.g_is_forced_cheat_mode
             && self.current_ranking_index < K_NUMBER_OF_PLAYERS as u8 - 1
         {
             self.current_ranking_index += 1;
@@ -2594,7 +2576,7 @@ impl Game<'_> {
         log::info!("handle_ok_button_click");
 
         if self.g_player_list_data[self.states.g_current_player_index].name
-            == "--------".to_string()
+            == "--------"
         {
             self.draw_text_with_chars6_font_with_opaque_background_if_possible(
                 168,
@@ -2650,11 +2632,7 @@ impl Game<'_> {
         }
         self.states.g_should_leave_main_menu = true;
         self.g_is_playing_demo = false;
-        if current_level_color == K_COMPLETED_LEVEL_ENTRY_COLOR {
-            self.states.g_should_update_total_level_time = false;
-        } else {
-            self.states.g_should_update_total_level_time = true;
-        }
+        self.states.g_should_update_total_level_time = current_level_color != K_COMPLETED_LEVEL_ENTRY_COLOR;
 
         self.prepare_demo_recording_filename();
         self.convert_level_number_to_3_digit_string_with_padding_0(
@@ -2687,7 +2665,7 @@ impl Game<'_> {
             self.g_player_list_throttle_current_counter -= 1;
         }
 
-        if self.g_is_forced_cheat_mode == false && self.states.g_current_player_index > 0 {
+        if !self.g_is_forced_cheat_mode && self.states.g_current_player_index > 0 {
             self.states.g_current_player_index -= 1;
         }
 
@@ -2715,7 +2693,7 @@ impl Game<'_> {
             self.g_player_list_throttle_current_counter -= 1;
         }
 
-        if self.g_is_forced_cheat_mode == false
+        if !self.g_is_forced_cheat_mode
             && self.states.g_current_player_index < K_NUMBER_OF_PLAYERS - 1
         {
             self.states.g_current_player_index += 1;
@@ -2975,11 +2953,11 @@ impl Game<'_> {
         let path = format!("{}/{}", RESSOURCES_PATH, G_PLAYERS_LST_FILENAME);
         let player_lst_file_path = Path::new(&path);
         let mut file = File::create(player_lst_file_path)
-            .expect(format!("Error while opening {}", G_PLAYERS_LST_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_PLAYERS_LST_FILENAME));
 
         for i in 0..K_NUMBER_OF_PLAYERS {
             file.write_all(&self.g_player_list_data[i].to_raw())
-                .expect(format!("Error while writing to {}", G_PLAYERS_LST_FILENAME).as_str());
+                .unwrap_or_else(|_| panic!("Error while writing to {}", G_PLAYERS_LST_FILENAME));
         }
     }
 
@@ -2992,11 +2970,11 @@ impl Game<'_> {
         let hof_lst_file_path = Path::new(&path);
 
         let mut file = File::create(hof_lst_file_path)
-            .expect(format!("Error while opening {}", G_HALL_OF_FAME_LST_FILENAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_HALL_OF_FAME_LST_FILENAME));
 
         for i in 0..K_NUMBER_OF_HALL_OF_FAME_ENTRIES {
             file.write_all(&self.g_hall_of_fame_data[i].to_raw())
-                .expect(format!("Error while writing to {}", G_HALL_OF_FAME_LST_FILENAME).as_str());
+                .unwrap_or_else(|_| panic!("Error while writing to {}", G_HALL_OF_FAME_LST_FILENAME));
         }
     }
 
@@ -3062,12 +3040,11 @@ impl Game<'_> {
                 if current_player_entry.minutes < entry.minutes {
                     new_entry_insert_index = i;
                     break;
-                } else if current_player_entry.minutes == entry.minutes {
-                    if current_player_entry.seconds < entry.seconds {
+                } else if current_player_entry.minutes == entry.minutes
+                    && current_player_entry.seconds < entry.seconds {
                         new_entry_insert_index = i;
                         break;
                     }
-                }
             }
         }
 
@@ -3082,7 +3059,7 @@ impl Game<'_> {
             new_entry.minutes = current_player_entry.minutes;
             new_entry.seconds = current_player_entry.seconds;
 
-            self.g_hall_of_fame_data[new_entry_insert_index as usize] = Box::new(new_entry);
+            *self.g_hall_of_fame_data[new_entry_insert_index as usize] = new_entry;
         }
     }
 
@@ -3170,7 +3147,7 @@ impl Game<'_> {
     fn draw_input_options_selection(&mut self, dest_buffer: DestinationSurface)
     // sub_4CCDF   proc near       ; CODE XREF: code:5B5Dp code:5B69p
     {
-        if self.is_joystick_enabled == false {
+        if !self.is_joystick_enabled {
             self.highlight_options_button_text(208, 87, 8, 62, dest_buffer);
             self.dim_options_button_text(240, 88, 8, 58, dest_buffer);
             self.draw_options_menu_line(K_OPTIONS_MENU_BORDERS[18], 4, dest_buffer);
@@ -3322,43 +3299,43 @@ impl Game<'_> {
         let path = format!("{}/{}", RESSOURCES_PATH, G_CONFIG_FILE_NAME);
         let player_lst_file_path = Path::new(&path);
         let mut file = File::create(player_lst_file_path)
-            .expect(format!("Error while opening {}", G_CONFIG_FILE_NAME).as_str());
+            .unwrap_or_else(|_| panic!("Error while opening {}", G_CONFIG_FILE_NAME));
 
         let mut config_data: [u8; K_CONFIG_DATA_LENGTH] = [0; K_CONFIG_DATA_LENGTH];
 
         if self.sounds.snd_type == SoundType::InternalSamples {
-            config_data[0] = 's' as u8;
+            config_data[0] = b's';
         } else if self.sounds.snd_type == SoundType::InternalStandard {
-            config_data[0] = 'i' as u8;
+            config_data[0] = b'i';
         } else if self.sounds.snd_type == SoundType::Adlib {
-            config_data[0] = 'a' as u8;
+            config_data[0] = b'a';
         } else if self.sounds.snd_type == SoundType::Roland {
-            config_data[0] = 'r' as u8;
+            config_data[0] = b'r';
         } else if self.sounds.mus_type == SoundType::Roland {
-            config_data[0] = 'c' as u8;
+            config_data[0] = b'c';
         } else {
-            config_data[0] = 'b' as u8;
+            config_data[0] = b'b';
         }
-        if self.is_joystick_enabled == false {
-            config_data[1] = 'k' as u8;
+        if !self.is_joystick_enabled {
+            config_data[1] = b'k';
         } else {
-            config_data[1] = 'j' as u8;
+            config_data[1] = b'j';
         }
 
         if self.sounds.is_music_enabled {
-            config_data[2] = 'm' as u8;
+            config_data[2] = b'm';
         } else {
-            config_data[2] = 'n' as u8;
+            config_data[2] = b'n';
         }
 
         if self.sounds.is_fx_enabled {
-            config_data[3] = 'x' as u8;
+            config_data[3] = b'x';
         } else {
-            config_data[3] = 'y' as u8;
+            config_data[3] = b'y';
         }
 
         file.write_all(&config_data)
-            .expect(format!("Error writing {}", G_CONFIG_FILE_NAME).as_str());
+            .unwrap_or_else(|_| panic!("Error writing {}", G_CONFIG_FILE_NAME));
     }
 
     fn throttled_rotate_level_set(&mut self, descending: bool) {
@@ -3442,9 +3419,8 @@ impl Game<'_> {
         if self.g_is_forced_cheat_mode {
             self.g_player_list_data[0].level_state = [PlayerLevelState::Skipped; K_NUMBER_OF_LEVELS]
         } else {
-            self.g_player_list_data = Box::new([(); K_NUMBER_OF_PLAYERS].map(|_| Box::new(PlayerEntry::new())));
-            self.g_hall_of_fame_data =
-            Box::new([(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES].map(|_| Box::new(HallOfFameEntry::new())));
+            *self.g_player_list_data = [(); K_NUMBER_OF_PLAYERS].map(|_| Box::new(PlayerEntry::new()));
+            *self.g_hall_of_fame_data = [(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES].map(|_| Box::new(HallOfFameEntry::new()));
             self.read_hall_fame_lst();
             self.read_players_lst();
         }
@@ -3597,9 +3573,9 @@ impl Game<'_> {
                 let dst_address = (y * K_LEVEL_BITMAP_WIDTH) + x;
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3612,9 +3588,9 @@ impl Game<'_> {
                 let dst_address = (y * K_LEVEL_BITMAP_WIDTH) + x;
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3633,9 +3609,9 @@ impl Game<'_> {
                 let dst_address = ((y * K_LEVEL_BITMAP_WIDTH as i32) + x) as usize;
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3657,9 +3633,9 @@ impl Game<'_> {
                 let dst_address = ((y * K_LEVEL_BITMAP_WIDTH as i32) + x) as usize;
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3683,9 +3659,9 @@ impl Game<'_> {
                 let dst_address = ((y * K_LEVEL_BITMAP_WIDTH as i32) + x) as usize;
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3705,12 +3681,12 @@ impl Game<'_> {
                     + (K_MOVING_BITMAP_BOTTOM_EDGE_X as i32)
                     + src_x) as usize;
                 let dst_address = ((y * K_LEVEL_BITMAP_WIDTH as i32) + x) as usize;
-                assert!(dst_address < (K_LEVEL_BITMAP_WIDTH * K_LEVEL_BITMAP_HEIGHT) as usize);
+                assert!(dst_address < (K_LEVEL_BITMAP_WIDTH * K_LEVEL_BITMAP_HEIGHT));
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3729,9 +3705,9 @@ impl Game<'_> {
                 assert!(dst_address < K_LEVEL_BITMAP_WIDTH * K_LEVEL_BITMAP_HEIGHT);
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3749,12 +3725,12 @@ impl Game<'_> {
                     + (K_MOVING_BITMAP_BOTTOM_LEFT_CORNER_X as i32)
                     + x) as usize;
                 let dst_address = ((y * K_LEVEL_BITMAP_WIDTH as i32) + x) as usize;
-                assert!(dst_address < (K_LEVEL_BITMAP_WIDTH * K_LEVEL_BITMAP_HEIGHT) as usize);
+                assert!(dst_address < (K_LEVEL_BITMAP_WIDTH * K_LEVEL_BITMAP_HEIGHT));
                 let color = self
                     .graphics
-                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address as usize);
+                    .get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address);
                 self.graphics
-                    .set_pixel(DestinationSurface::Level, dst_address as usize, color);
+                    .set_pixel(DestinationSurface::Level, dst_address, color);
             }
         }
 
@@ -3763,8 +3739,8 @@ impl Game<'_> {
                 let bitmap_tile_x = tile_x - 1;
                 let bitmap_tile_y = tile_y - 1;
 
-                let start_dst_x = K_LEVEL_EDGE_SIZE as usize + bitmap_tile_x * K_TILE_SIZE as usize;
-                let start_dst_y = K_LEVEL_EDGE_SIZE as usize + bitmap_tile_y * K_TILE_SIZE as usize;
+                let start_dst_x = K_LEVEL_EDGE_SIZE + bitmap_tile_x * K_TILE_SIZE;
+                let start_dst_y = K_LEVEL_EDGE_SIZE + bitmap_tile_y * K_TILE_SIZE;
                 let mut tile_value =
                     self.states.g_current_level_state[tile_y * K_LEVEL_WIDTH + tile_x].tile;
 
@@ -3784,10 +3760,10 @@ impl Game<'_> {
                         let src_address = (y * (K_FIXED_BITMAP_WIDTH)) + start_src_x + x;
                         let color = self
                             .graphics
-                            .get_pixel_from_bitmap(BitmapType::FixedDecoded, src_address as usize);
+                            .get_pixel_from_bitmap(BitmapType::FixedDecoded, src_address);
                         self.graphics.set_pixel(
                             DestinationSurface::Level,
-                            dst_address as usize,
+                            dst_address,
                             color,
                         );
                     }
@@ -3967,21 +3943,19 @@ impl Game<'_> {
                 continue; // jmp short loc_4A3B0
             }
 
-            if self.g_is_game_busy != true {
-                if self.states.g_current_level_state[current_tile].tile == LevelTileType::Infotron as u8 {
+            if !self.g_is_game_busy
+                && self.states.g_current_level_state[current_tile].tile == LevelTileType::Infotron as u8 {
                     number_of_infotrons += 1;
                     continue; // jmp short loc_4A3B0
                 }
-            }
             // TODO: what are these gIsGameBusy for??
-            if self.g_is_game_busy == true
+            if (self.g_is_game_busy
                 || self.states.g_current_level_state[current_tile].state != 0
-                || self.states.g_current_level_state[current_tile].tile != LevelTileType::SnikSnak as u8
+                || self.states.g_current_level_state[current_tile].tile != LevelTileType::SnikSnak as u8)
             //jz  short loc_4A34B
-            {
-                if self.g_is_game_busy == true
+                && (self.g_is_game_busy
                     || self.states.g_current_level_state[current_tile].state != 0
-                    || self.states.g_current_level_state[current_tile].tile != LevelTileType::Electron as u8
+                    || self.states.g_current_level_state[current_tile].tile != LevelTileType::Electron as u8)
                 //jz  short loc_4A379
                 {
                     if (self.states.g_current_level_state[current_tile].state == 0
@@ -4017,7 +3991,6 @@ impl Game<'_> {
 
                     continue;
                 }
-            }
 
             let left_tile = i-1;
             let above_tile = i-K_LEVEL_WIDTH;
@@ -4148,14 +4121,14 @@ impl Game<'_> {
             scroll_x = 0;
         }
 
-        let mut max_scroll_x = (K_LEVEL_BITMAP_WIDTH - K_SCREEN_WIDTH) as i32;
+        let max_scroll_x = (K_LEVEL_BITMAP_WIDTH - K_SCREEN_WIDTH) as i32;
         if scroll_x > max_scroll_x
         // 624
         {
             scroll_x = max_scroll_x; // 624
         }
 
-        if self.states.g_should_show_game_panel == false {
+        if !self.states.g_should_show_game_panel {
             scroll_y -= (K_SCREEN_HEIGHT / 2) as i32;
         } else {
             scroll_y -= ((K_SCREEN_HEIGHT - K_PANEL_BITMAP_HEIGHT) / 2) as i32;
@@ -4167,7 +4140,7 @@ impl Game<'_> {
 
         let mut max_scroll_y = 0;
 
-        if self.states.g_should_show_game_panel == false {
+        if !self.states.g_should_show_game_panel {
             max_scroll_y = (K_LEVEL_BITMAP_HEIGHT - K_SCREEN_HEIGHT) as i32;
             if scroll_y > max_scroll_y {
                 scroll_y = max_scroll_y;
@@ -4179,7 +4152,7 @@ impl Game<'_> {
             }
         }
 
-        if self.states.g_is_move_scroll_mode_enabled == false
+        if !self.states.g_is_move_scroll_mode_enabled
             || self.keyboard.borrow().g_is_numpad_5_key_pressed
         {
             self.states.g_murphy_scroll_offset_x = scroll_x;
@@ -4222,11 +4195,11 @@ impl Game<'_> {
         }
 
         // This makes the screen shake on an explosion
-        if self.states.g_should_shake_with_all_explosions != false // could be == true ? or should not be bool ?
-            || (self.states.g_shake_with_explosion_disabled == false
+        if self.states.g_should_shake_with_all_explosions // could be == true ? or should not be bool ?
+            || (!self.states.g_shake_with_explosion_disabled
                 && (self.states.g_quit_level_countdown & 0xFF) != 0)
         {
-            random_number = random_number & 0x101;
+            random_number &= 0x101;
 
             let scroll_shake_yoffset = (random_number >> 8) as i32;
             let mut scroll_shake_xoffset = (random_number & 0xFF) as i32;
