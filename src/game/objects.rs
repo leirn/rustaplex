@@ -18,7 +18,7 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-//! Falling objects: zonks and infotrons, and the dispatch of all moving objects.
+//! Falling objects: zonks, infotrons and orange disks, and the dispatch of all moving objects.
 //! Ported from open-supaplex (updateZonkTiles, updateInfotronTiles,
 //! handleZonkStateAfterFallingOneTile, handleInfotronStateAfterFallingOneTile).
 //!
@@ -113,10 +113,11 @@ impl Game<'_> {
                 || tile == SNIK_SNAK
                 || tile == LevelTileType::Electron as u8
                 || tile == LevelTileType::Explosion as u8
+                || tile == ORANGE_DISK_TILE
             {
                 moving.push((i, tile));
             }
-            // TODO: orange disks, terminals, bugs
+            // TODO: terminals, bugs
         }
 
         for (position, tile) in moving {
@@ -124,6 +125,7 @@ impl Game<'_> {
                 ZONK => self.update_zonk_tiles(position),
                 INFOTRON => self.update_infotron_tiles(position),
                 SNIK_SNAK => self.update_snik_snak_tiles(position),
+                ORANGE_DISK_TILE => self.update_orange_disk_tiles(position),
                 t if t == LevelTileType::Electron as u8 => self.update_electron_tiles(position),
                 _ => self.update_explosion_tiles(position),
             }
@@ -485,6 +487,71 @@ impl Game<'_> {
         }
         self.clear_unless_exploding(below_left);
         self.detonate_big_explosion(below);
+    }
+
+    /// Port of updateOrangeDiskTiles. Orange disks fall straight down (they never
+    /// roll) and explode when they land on anything but an explosion.
+    ///
+    /// States: 0x20..=0x21 about to fall, 0x30..=0x37 falling one tile.
+    /// The tile below a falling disk is reserved with an empty tile in state 8.
+    pub(super) fn update_orange_disk_tiles(&mut self, position: usize) {
+        if self.tile_at(position) != ORANGE_DISK_TILE {
+            return;
+        }
+
+        let below = position + W;
+        let state = self.state_at(position);
+
+        if state >= 0x30 {
+            // Falling one tile
+            let offset = K_FALL_ANIMATION_GRAVITY_OFFSETS[(state.wrapping_mul(2) & 0xF) as usize];
+            let dst_x = ((position % W) * K_TILE_SIZE) as i32 + (offset % 122) as i32;
+            let dst_y = ((position / W) * K_TILE_SIZE) as i32 + (offset / 122) as i32;
+            self.graphics.draw_moving_sprite_frame_in_level(
+                128,
+                64,
+                K_TILE_SIZE,
+                K_TILE_SIZE + 2,
+                dst_x,
+                dst_y,
+            );
+
+            let state = state + 1;
+            if (state & 7) != 0 {
+                self.set_state(position, state);
+                return;
+            }
+
+            // Moved down one tile
+            self.set_tile(position, SPACE, 0);
+            self.set_tile(below, ORANGE_DISK_TILE, 0);
+
+            let position = below;
+            let below = position + W;
+            if self.is_idle(below, SPACE) {
+                self.set_state(position, 0x30);
+                self.set_state(below, 8);
+            } else if self.tile_at(below) != LevelTileType::Explosion as u8 {
+                self.detonate_big_explosion(position);
+            }
+            return;
+        }
+
+        if state >= 0x20 {
+            // About to fall: wait while the tile below is reserved
+            if !self.is_idle(below, SPACE) {
+                let state = if state + 1 == 0x22 { 0x30 } else { state + 1 };
+                self.set_state(position, state);
+                return;
+            }
+            self.set_tile(position, ORANGE_DISK_TILE, 0);
+            return;
+        }
+
+        if self.is_idle(below, SPACE) {
+            self.set_state(position, 0x20);
+            self.set_state(below, 8);
+        }
     }
 
     /// Makes zonks next to the tile just freed start sliding into it.
