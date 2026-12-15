@@ -29,6 +29,7 @@ mod input;
 mod keyboard;
 pub mod level;
 mod mouse;
+mod murphy;
 mod sounds;
 mod utils;
 pub mod video;
@@ -70,7 +71,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::rc::Rc;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use video::Video;
 
 struct Files {
@@ -119,6 +120,22 @@ impl Files {
     }
 }
 
+/// Speed factors applied to the original iteration duration (open-supaplex kSpeedTimeFactors).
+const K_SPEED_TIME_FACTORS: [f32; 11] = [
+    3.5,
+    3.0,
+    2.5,
+    2.0,
+    1.5,
+    1.0,
+    0.75,
+    2.0 / 3.0,
+    5.0 / 8.0,
+    3.0 / 5.0,
+    1.0 / 70.0,
+];
+const K_DEFAULT_GAME_SPEED: u8 = 10;
+
 pub struct Game<'a> {
     files: Files,
     sounds: Sounds<'a>,
@@ -143,6 +160,8 @@ pub struct Game<'a> {
     g_should_start_from_saved_snapshot: bool,
     word_58467: bool,
     byte_5A19B: bool,
+    byte_5A323: bool,
+    g_game_speed: u8,
     g_is_main_menu: bool,
     g_has_user_interrupted_demo: bool,
     g_selected_original_demo_level_number: u16,
@@ -207,6 +226,8 @@ impl Game<'_> {
             g_should_start_from_saved_snapshot: false,
             word_58467: true,
             byte_5A19B: false,
+            byte_5A323: false,
+            g_game_speed: K_DEFAULT_GAME_SPEED,
             byte_50919: 0,
             should_quit_option_menu: false,
             g_is_main_menu: false,
@@ -409,206 +430,178 @@ impl Game<'_> {
         }
     }
 
+    /// Port of open-supaplex runLevel(). Demo recording/playback, debug keys and
+    /// the advanced options menu are not ported yet.
     fn run_level(&mut self) {
-        // Temporary until the game loop is ported: keep the level on screen
-        // until a key is pressed, so its rendering can be checked.
-        self.wait_for_key_press_or_mouse_click();
+        if !self.g_is_playing_demo {
+            self.states.g_is_level_started_as_demo = false;
+            self.states.g_level_failed = true;
+        } else {
+            self.states.g_is_level_started_as_demo = true;
+            self.states.g_level_failed = false;
+        }
 
-        /*
-            if (gIsPlayingDemo == 0)
-            {
-                gIsLevelStartedAsDemo = 0;
-                gLevelFailed = 1;
-            }
-            else
-            {
-                gIsLevelStartedAsDemo = 1;
-                gLevelFailed = 0;
-            }
+        self.states.g_planted_red_disk_countdown = 0;
+        self.byte_5A323 = false;
 
-            if (gDemoRecordingJustStarted == 1)
-            {
-                gDemoRecordingJustStarted = 0;
-                drawGameTime();
+        loop {
+            let iteration_start = Instant::now();
 
-                do
-                {
-                    int9handler(1);
-                }
-                while (areAnyF1ToF10KeysPressed());
+            self.int9handler();
+            self.handle_game_user_input();
 
-                initializeGameInfo();
-                if (isMusicEnabled == 0)
-                {
-                    stopMusic();
-                }
+            self.update_moving_objects();
+            self.draw_game_time();
+            self.clear_additional_info_in_game_panel_if_needed();
+            self.update_planted_red_disk();
+            self.update_explosion_timers();
+            self.update_scroll_offset();
 
-                gIsLevelStartedAsDemo = 0;
-                gLevelFailed = 1;
+            self.graphics
+                .draw_current_level_viewport(self.states.g_current_panel_height);
+            if self.graphics.fast_mode != FastModeType::Ultra {
+                self.graphics.video_loop();
             }
 
-            gPlantedRedDiskCountdown = 0;
-            byte_5A323 = 0;
+            self.handle_game_iteration_finished(iteration_start);
 
-            do
-            {
-                handleGameIterationStarted();
-
-                int9handler(0);
-
-                uint16_t mouseButtonsStatus;
-
-                getMouseStatus(NULL, NULL, &mouseButtonsStatus);
-
-                if (gIsDebugModeEnabled != 0)
-                {
-                    if (gToggleFancyEasyTilesThrottleCounter != 0)
-                    {
-                        gToggleFancyEasyTilesThrottleCounter--;
-                    }
-
-                    if (gIsEnterPressed == 0
-                        && mouseButtonsStatus == MouseButtonLeft //cmp bx, 1
-                        && gToggleFancyEasyTilesThrottleCounter == 0)
-                    {
-                        gToggleFancyEasyTilesThrottleCounter = 0xA;
-                        restoreOriginalFancyTiles(); // 01ED:1EFF
-                        drawFixedLevel();
-                        convertToEasyTiles();
-                    }
-                }
-
-                handleGameUserInput(); // 01ED:1F08
-                if (gDemoRecordingJustStarted == 1)
-                {
-                    // Restart the demo
-                    gDemoRecordingJustStarted = 0;
-                    drawGameTime();
-
-                    do
-                    {
-        //isFunctionKey:
-                        int9handler(1);
-                    }
-                    while (areAnyF1ToF10KeysPressed());
-
-        //notFunctionKey:
-                    initializeGameInfo();
-                    if (isMusicEnabled == 0)
-                    {
-                        stopMusic();
-                    }
-
-                    gIsLevelStartedAsDemo = 0;
-                    gLevelFailed = 1;
-
-                    gPlantedRedDiskCountdown = 0;
-                    byte_5A323 = 0;
-
-                    continue;
-
-                    // All the code in this "if" is equivalent to "jmp loc_48ADF"
-                }
-
-                if (gIsFlashingBackgroundModeEnabled != 0)
-                {
-                    replaceCurrentPaletteColor(0, (Color) { 0x35, 0x35, 0x35 });
-                }
-
-        //noFlashing:
-                updateMovingObjects(); // 01ED:1F28
-                if (gIsFlashingBackgroundModeEnabled != 0)
-                {
-                    replaceCurrentPaletteColor(0, (Color) { 0x21, 0x21, 0x21 });
-                }
-
-        //noFlashing2:
-                drawGameTime();
-                clearAdditionalInfoInGamePanelIfNeeded();
-                if (gIsFlashingBackgroundModeEnabled != 0)
-                {
-                    replaceCurrentPaletteColor(0, (Color) { 0x2d, 0x21, 0x0f });
-                }
-
-                updatePlantedRedDisk();
-                updateExplosionTimers();
-                updateScrollOffset();
-
-                if (gIsFlashingBackgroundModeEnabled != 0)
-                {
-                    replaceCurrentPaletteColor(0, (Color) { 0x3f, 0x3f, 0x3f });
-                }
-
-                drawCurrentLevelViewport(gCurrentPanelHeight); // Added by open-supaplex
-                if (gFastMode != FastModeTypeUltra)
-                {
-                    videoLoop(); // 01ED:2142
-                }
-                handleGameIterationFinished();
-
-                if (gDebugExtraRenderDelay > 1)
-                {
-                    playBaseSound();
-                }
-
-                // Extra delays in debug mode
-                for (int i = 1; i < gDebugExtraRenderDelay; ++i)
-                {
-                    if (gFastMode == FastModeTypeNone)
-                    {
-                        videoLoop(); // 01ED:2160
-                    }
-
-                    handleGameUserInput();
-                }
-
-                if (gIsFlashingBackgroundModeEnabled != 0)
-                {
-                    replaceCurrentPaletteColor(0, (Color) { 0, 0, 0 });
-                }
-
-                if (gShouldExitGame != 0)
-                {
-                    break;
-                }
-                gFrameCounter++;
-                if (gShouldExitLevel == 1)
-                {
-                    break;
-                }
-                if (gQuitLevelCountdown == 0) // 01ED:218D
-                {
-                    continue;
-                }
-
-                gQuitLevelCountdown--;
-                if (gQuitLevelCountdown == 0)
-                {
-                    break;
-                }
-            }
-            while(1);
-
-            if (gIsRecordingDemo != 0)
-            {
-                stopRecordingDemo();
+            if self.g_should_exit_game {
+                break;
             }
 
-            uint8_t userDidNotCheat = (gHasUserCheated == 0);
-            gHasUserCheated = 0;
-            if (userDidNotCheat
-                && gShouldUpdateTotalLevelTime != 0
-                && byte_5A323 == 0)
-            {
-                addCurrentGameTimeToPlayer();
+            self.states.g_frame_counter = self.states.g_frame_counter.wrapping_add(1);
+
+            if self.states.g_should_exit_level {
+                break;
             }
 
-            gIsMoveScrollModeEnabled = 0;
-            gAdditionalScrollOffsetX = 0;
-            gAdditionalScrollOffsetY = 0;
-            gIsFlashingBackgroundModeEnabled = 0;
-            gDebugExtraRenderDelay = 1;
-            replaceCurrentPaletteColor(0, (Color) { 0, 0, 0 }); */
+            if self.states.g_quit_level_countdown == 0 {
+                continue;
+            }
+
+            self.states.g_quit_level_countdown -= 1;
+            if self.states.g_quit_level_countdown == 0 {
+                break;
+            }
+        }
+
+        let user_did_not_cheat = !self.g_has_user_cheated;
+        self.g_has_user_cheated = false;
+        if user_did_not_cheat && self.states.g_should_update_total_level_time && !self.byte_5A323 {
+            self.add_current_game_time_to_player();
+        }
+    }
+
+    /// Reads the keyboard (port of int9handler, without the game speed keys).
+    fn int9handler(&mut self) {
+        self.handle_system_events();
+        self.update_keyboard_state();
+    }
+
+    /// Waits so that the game runs at the original speed (35 iterations per second at
+    /// speed 5, see K_SPEED_TIME_FACTORS).
+    fn handle_game_iteration_finished(&mut self, iteration_start: Instant) {
+        const K_ORIGINAL_ITERATION_DURATION_MS: f32 = 1000.0 / 35.0;
+        let mut target =
+            K_ORIGINAL_ITERATION_DURATION_MS * K_SPEED_TIME_FACTORS[self.g_game_speed as usize];
+        if self.graphics.fast_mode != FastModeType::None {
+            target = 0.0;
+        }
+        let elapsed = iteration_start.elapsed().as_secs_f32() * 1000.0;
+        if elapsed < target {
+            sleep(Duration::from_secs_f32((target - elapsed) / 1000.0));
+        }
+    }
+
+    /// Port of handleGameUserInput(), limited to playing: directions/space,
+    /// toggling the game panel and leaving the level with Escape.
+    fn handle_game_user_input(&mut self) {
+        self.update_user_input();
+
+        if self.states.g_toggle_game_panel_key_auto_repeat_counter != 0 {
+            self.states.g_toggle_game_panel_key_auto_repeat_counter -= 1;
+        }
+
+        if !self.keyboard.borrow().g_is_enter_key_pressed {
+            self.states.g_toggle_game_panel_key_auto_repeat_counter = 0;
+        } else if self.states.g_toggle_game_panel_key_auto_repeat_counter == 0 {
+            self.states.g_toggle_game_panel_key_auto_repeat_counter = 0x20;
+            if self.states.g_should_show_game_panel {
+                self.states.g_should_show_game_panel = false;
+                self.states.g_current_panel_height = 0;
+            } else {
+                self.states.g_should_show_game_panel = true;
+                self.states.g_current_panel_height = K_PANEL_BITMAP_HEIGHT;
+            }
+        }
+
+        // Escape: kill Murphy and leave the level (loc_49C41)
+        if self.keyboard.borrow().g_is_escape_key_pressed && self.states.g_quit_level_countdown == 0
+        {
+            self.states.g_should_kill_murphy = true;
+        }
+    }
+
+    /// Port of updateMovingObjects(). Only Murphy is updated for now: zonks, infotrons,
+    /// enemies, disks and terminals are still frozen.
+    fn update_moving_objects(&mut self) {
+        self.states.g_murphy_location = self.update_murphy(self.states.g_murphy_location);
+
+        // TODO: call the update function of every moving object (movingFunctions in C)
+
+        if !self.states.g_should_kill_murphy && self.states.g_is_murphy_updated {
+            return;
+        }
+
+        if self.states.g_quit_level_countdown == 0 {
+            self.states.g_should_kill_murphy = false;
+            self.detonate_big_explosion(self.states.g_murphy_previous_location as usize);
+            self.states.g_quit_level_countdown = 0x40;
+        }
+    }
+
+    fn update_planted_red_disk(&mut self) {
+        // TODO: port updatePlantedRedDisk (needs explosions)
+    }
+
+    fn update_explosion_timers(&mut self) {
+        // TODO: port updateExplosionTimers (needs explosions)
+    }
+
+    fn clear_additional_info_in_game_panel_if_needed(&mut self) {
+        if self.states.g_additional_info_in_game_panel_frame_counter == 0 {
+            return;
+        }
+        self.states.g_additional_info_in_game_panel_frame_counter -= 1;
+        if self.states.g_additional_info_in_game_panel_frame_counter != 0 {
+            return;
+        }
+        self.graphics.clear_additional_info_in_game_panel();
+    }
+
+    fn add_current_game_time_to_player(&mut self) {
+        if self.g_is_playing_demo || self.demo_manager.g_is_sp_demo_available_to_run != 0 {
+            return;
+        }
+
+        let player = &mut self.g_player_list_data[self.states.g_current_player_index];
+
+        let mut seconds = self.states.g_game_seconds as u16 + player.seconds as u16;
+        while seconds >= 60 {
+            seconds -= 60;
+            player.minutes = player.minutes.wrapping_add(1);
+        }
+        player.seconds = seconds as u8;
+
+        let mut minutes = self.states.g_game_minutes as u16 + player.minutes as u16;
+        while minutes >= 60 {
+            minutes -= 60;
+            player.hours = player.hours.wrapping_add(1);
+        }
+        player.minutes = minutes as u8;
+
+        let hours = self.states.g_game_hours as u16 + player.hours as u16;
+        player.hours = hours.min(0xFF) as u8;
     }
 
     fn wait_for_key_press_or_mouse_click(&mut self) {
