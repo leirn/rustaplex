@@ -2,6 +2,9 @@
 * This file is part of the Rustaplex application (https://github.com/leirn/rustaplex).
 * Copyright (c) 2022 Laurent Vromman <leirn@vromman.org>
 *
+* Rustaplex is a Rust port of OpenSupaplex (https://github.com/sergiou87/open-supaplex),
+* Copyright (c) 2020 Sergio Padrino, released under the GNU GPL v3.
+*
 * This program is free software: you can redistribute it and/or modify
 * it under the terms of the GNU General Public License as published by
 * the Free Software Foundation, version 3.
