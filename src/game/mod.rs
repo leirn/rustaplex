@@ -46,7 +46,7 @@ use self::button_borders::{
 };
 use self::graphics::{BitmapType, K_PANEL_BITMAP_HEIGHT, K_SCREEN_HEIGHT, K_SCREEN_WIDTH};
 use self::input::Input;
-use self::level::LevelManager;
+use self::level::{Level, LevelManager};
 use self::sounds::SoundType;
 use button_borders::{
     ButtonStatus, K_MAIN_MENU_BUTTON_BORDERS, K_MAIN_MENU_BUTTON_DESCRIPTORS,
@@ -344,7 +344,7 @@ impl Game<'_> {
                 break;
             }
             /* TODO later since only in second cycle */
-            // self.read_levels(); already done in read_level_lst
+            self.read_levels();
             self.graphics.fade_to_palette(PaletteType::Black);
             self.g_is_game_busy = false;
             self.draw_player_list();
@@ -410,6 +410,10 @@ impl Game<'_> {
     }
 
     fn run_level(&mut self) {
+        // Temporary until the game loop is ported: keep the level on screen
+        // until a key is pressed, so its rendering can be checked.
+        self.wait_for_key_press_or_mouse_click();
+
         /*
             if (gIsPlayingDemo == 0)
             {
@@ -3559,6 +3563,27 @@ impl Game<'_> {
         self.states.g_is_murphy_going_through_portal &= 0xff00; // mov byte ptr gIsMurphyGoingThroughPortal, 0
         self.states.g_planted_red_disk_countdown = 0;
         self.states.g_planted_red_disk_position = 0;
+    }
+
+    /// Port of open-supaplex readLevels() for the non-demo case: loads the
+    /// selected level from LEVELS.DAT into g_current_level and g_current_level_state.
+    // TODO: demo cases (gIsPlayingDemo / gIsSPDemoAvailableToRun)
+    fn read_levels(&mut self) {
+        let level_number = self.states.g_current_selected_level_index;
+        let raw = self.level_manager.read_level_raw(level_number);
+        let level = Level::from_raw(level_number as usize - 1, raw);
+
+        self.states.g_is_gravity_enabled = level.initial_gravitation;
+        self.states.g_are_zonks_frozen = level.freeze_zonks;
+        self.states.g_number_of_info_trons = level.number_of_infotrons;
+        self.states.g_number_of_special_ports = level.number_of_special_ports;
+        self.states.g_random_seed = level.random_seed;
+
+        for (i, tile) in self.states.g_current_level_state.iter_mut().enumerate() {
+            tile.tile = raw[i];
+            tile.state = 0;
+        }
+        self.states.g_current_level = level;
     }
 
     fn draw_fixed_level(&mut self) {

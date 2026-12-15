@@ -80,6 +80,24 @@ impl LevelManager {
             *self.g_level_list_data[i] = level;
         }
     }
+
+    /// Reads the raw data of one level from LEVELS.DAT.
+    /// `level_number` is 1-based, as everywhere else in the game.
+    pub fn read_level_raw(&self, level_number: u8) -> [u8; K_LEVEL_DATA_LENGTH] {
+        let path = format!("{}/{}", RESSOURCES_PATH, self.g_levels_dat_filename);
+        let mut file = File::open(&path)
+            .unwrap_or_else(|_| panic!("Error while opening {}", self.g_levels_dat_filename));
+
+        let level_index = level_number.max(1) as usize - 1;
+        let seek_offset = level_index * K_LEVEL_DATA_LENGTH;
+        file.seek(SeekFrom::Start(seek_offset as u64))
+            .unwrap_or_else(|_| panic!("Error while seeking {}", self.g_levels_dat_filename));
+
+        let mut file_data = [0_u8; K_LEVEL_DATA_LENGTH];
+        file.read_exact(&mut file_data)
+            .unwrap_or_else(|_| panic!("Error while reading {}", self.g_levels_dat_filename));
+        file_data
+    }
 }
 
 #[derive(Clone)]

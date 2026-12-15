@@ -210,11 +210,13 @@ impl Graphics<'_> {
 
                     let b: u8 =
                         (bitmap_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
-                    let g: u8 =
-                        (bitmap_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
-                    let r: u8 =
-                        (bitmap_data[source_pixel_address + 80] >> source_pixel_bit_position) & 0x1;
-                    let i: u8 = (bitmap_data[source_pixel_address + 120]
+                    let g: u8 = (bitmap_data[source_pixel_address + K_FIXED_BITMAP_WIDTH / 8]
+                        >> source_pixel_bit_position)
+                        & 0x1;
+                    let r: u8 = (bitmap_data[source_pixel_address + 2 * K_FIXED_BITMAP_WIDTH / 8]
+                        >> source_pixel_bit_position)
+                        & 0x1;
+                    let i: u8 = (bitmap_data[source_pixel_address + 3 * K_FIXED_BITMAP_WIDTH / 8]
                         >> source_pixel_bit_position)
                         & 0x1;
 
@@ -1164,14 +1166,18 @@ impl Graphics<'_> {
             }
 
             let final_x = dst_x as i32 - K_LEVEL_EDGE_SIZE as i32;
-            let _final_width =
-                std::cmp::min(width as i32, K_LEVEL_BITMAP_WIDTH as i32 - final_x) as usize;
+            let final_width =
+                std::cmp::min(width as i32, K_LEVEL_BITMAP_WIDTH as i32 - final_x).max(0) as usize;
             let src_address = (src_y + y) * K_MOVING_BITMAP_WIDTH + src_x;
-            let dst_address = (final_y * K_LEVEL_BITMAP_WIDTH as i32 + final_x) as usize;
+            let dst_address = final_y * K_LEVEL_BITMAP_WIDTH as i32 + final_x;
 
-            for i in 0..K_PANEL_BITMAP_WIDTH {
+            for i in 0..final_width {
+                let dst = dst_address + i as i32;
+                if dst < 0 {
+                    continue;
+                }
                 let color = self.get_pixel_from_bitmap(BitmapType::MovingDecoded, src_address + i);
-                self.set_pixel(DestinationSurface::Level, dst_address + i, color);
+                self.set_pixel(DestinationSurface::Level, dst as usize, color);
             }
         }
     }
@@ -1252,7 +1258,7 @@ const K_PALETTE_DATA_SIZE: usize = 64;
 
 pub const K_MOVING_BITMAP_WIDTH: usize = 320;
 const K_MOVING_BITMAP_HEIGHT: usize = 462;
-pub const K_FIXED_BITMAP_WIDTH: usize = 460;
+pub const K_FIXED_BITMAP_WIDTH: usize = 640;
 const K_FIXED_BITMAP_HEIGHT: usize = 16;
 const K_PANEL_BITMAP_WIDTH: usize = 320;
 pub const K_PANEL_BITMAP_HEIGHT: usize = 24;
