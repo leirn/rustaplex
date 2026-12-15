@@ -56,7 +56,8 @@ struct Args {
 fn main() {
     let args = Args::parse();
 
-    let mut logger = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("debug"));
+    let mut logger =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("debug"));
     if let Some(level) = args.loglevel {
         logger.filter_level(level.into());
     }

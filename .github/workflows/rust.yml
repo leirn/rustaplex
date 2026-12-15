@@ -13,23 +13,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - name: Prepare env
-      run: |
-        sudo apt-get update
-        sudo apt-get install libsdl2-dev libsdl2-mixer-dev
-    - uses: actions/checkout@v3
-    - name: Build
-      run: cargo build --verbose
-      
-  test:
-    needs: [build]
-    runs-on: ubuntu-latest
-    steps:
-    
-    - name: Prepare env
-      run: |
-        sudo apt-get update
-        sudo apt-get install libsdl2-dev libsdl2-mixer-dev
-    - uses: actions/checkout@v3
-    - name: Run tests
-      run: cargo test --verbose
+      - name: Install SDL2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Build
+        run: cargo build --verbose
+      - name: Clippy
+        run: cargo clippy -- -D clippy::correctness
+      - name: Tests
+        run: cargo test --verbose

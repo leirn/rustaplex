@@ -151,10 +151,9 @@ impl Graphics<'_> {
             // File scope for MOVING.DAT
             let path = format!("{}/{}", RESSOURCES_PATH, G_MOVING_DAT_FILENAME);
             let menu_file_path = Path::new(&path);
-            match menu_file_path
-                .try_exists()
-                .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_MOVING_DAT_FILENAME))
-            {
+            match menu_file_path.try_exists().unwrap_or_else(|_| {
+                panic!("Can't check existence of file {}", G_MOVING_DAT_FILENAME)
+            }) {
                 true => (),
                 false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
             }
@@ -191,10 +190,9 @@ impl Graphics<'_> {
             // File scope for FIXED.DAT
             let path = format!("{}/FIXED.DAT", RESSOURCES_PATH);
             let menu_file_path = Path::new(&path);
-            match menu_file_path
-                .try_exists()
-                .unwrap_or_else(|_| panic!("Can't check existence of file {}", G_FIXED_DAT_FILENAME))
-            {
+            match menu_file_path.try_exists().unwrap_or_else(|_| {
+                panic!("Can't check existence of file {}", G_FIXED_DAT_FILENAME)
+            }) {
                 true => (),
                 false => panic!("{:?} doesn't exists", menu_file_path.canonicalize()),
             }
@@ -250,8 +248,7 @@ impl Graphics<'_> {
                 let source_pixel_address = y * K_PANEL_BITMAP_WIDTH / 2 + x / 8;
                 let source_pixel_bit_position = 7 - (x % 8);
 
-                let b: u8 =
-                    (bitmap_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
+                let b: u8 = (bitmap_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (bitmap_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -364,8 +361,7 @@ impl Graphics<'_> {
                 let source_pixel_address = x / 8;
                 let source_pixel_bit_position = 7 - (x % 8);
 
-                let b: u8 =
-                    (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
+                let b: u8 = (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -407,8 +403,7 @@ impl Graphics<'_> {
                 let source_pixel_address = x / 8;
                 let source_pixel_bit_position = 7 - (x % 8);
 
-                let b: u8 =
-                    (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
+                let b: u8 = (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -451,8 +446,7 @@ impl Graphics<'_> {
                 let source_pixel_address = x / 8;
                 let source_pixel_bit_position = 7 - (x % 8);
 
-                let b: u8 =
-                    (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
+                let b: u8 = (file_data[source_pixel_address] >> source_pixel_bit_position) & 0x1;
                 let g: u8 =
                     (file_data[source_pixel_address + 40] >> source_pixel_bit_position) & 0x1;
                 let r: u8 =
@@ -973,18 +967,9 @@ impl Graphics<'_> {
     fn get_palette(&mut self, palette: PaletteType) -> ColorPalette {
         match palette {
             PaletteType::Black => G_BLACK_PALETTE,
-            PaletteType::Title => {
-                
-                Graphics::convert_palette_data_to_palette(G_TITLE_PALETTE_DATA)
-            }
-            PaletteType::Title1 => {
-                
-                Graphics::convert_palette_data_to_palette(G_TITLE1_PALETTE_DATA)
-            }
-            PaletteType::Title2 => {
-                
-                Graphics::convert_palette_data_to_palette(G_TITLE2_PALETTE_DATA)
-            }
+            PaletteType::Title => Graphics::convert_palette_data_to_palette(G_TITLE_PALETTE_DATA),
+            PaletteType::Title1 => Graphics::convert_palette_data_to_palette(G_TITLE1_PALETTE_DATA),
+            PaletteType::Title2 => Graphics::convert_palette_data_to_palette(G_TITLE2_PALETTE_DATA),
             PaletteType::InformationScreenPalette => self.g_palettes[0],
             PaletteType::GamePalette => self.g_palettes[1],
             PaletteType::ControlsPalette => self.g_palettes[2],

@@ -40,7 +40,8 @@ impl LevelManager {
 
     pub fn read_levels_lst(&mut self) {
         // Re-init g_level_list_data
-        *self.g_level_list_data = [(); K_NUMBER_OF_LEVEL_WITH_PADDING].map(|_| Box::new(Level::new()));
+        *self.g_level_list_data =
+            [(); K_NUMBER_OF_LEVEL_WITH_PADDING].map(|_| Box::new(Level::new()));
         self.g_level_list_data[K_LAST_LEVEL_INDEX].name =
             String::from("- REPLAY SKIPPED LEVELS!! -");
         self.g_level_list_data[K_LAST_LEVEL_INDEX + 1].name =
@@ -48,8 +49,12 @@ impl LevelManager {
 
         let path = format!("{}/{}", RESSOURCES_PATH, self.g_levels_dat_filename);
         let level_lst_file_path = Path::new(&path);
-        match level_lst_file_path.try_exists().unwrap_or_else(|_| panic!("Can't check existence of file {}",
-                self.g_levels_dat_filename)) {
+        match level_lst_file_path.try_exists().unwrap_or_else(|_| {
+            panic!(
+                "Can't check existence of file {}",
+                self.g_levels_dat_filename
+            )
+        }) {
             true => (),
             false => panic!("{:?} doesn't exists", level_lst_file_path.canonicalize()),
         }
@@ -60,8 +65,13 @@ impl LevelManager {
 
         for i in 0..K_NUMBER_OF_LEVELS {
             let seek_offset = i * K_LEVEL_DATA_LENGTH;
-            file.seek(SeekFrom::Start(seek_offset as u64)).unwrap_or_else(|_| panic!("Error while seeking offset {} in {}",
-                    seek_offset, G_LEVELS_LST_FILENAME));
+            file.seek(SeekFrom::Start(seek_offset as u64))
+                .unwrap_or_else(|_| {
+                    panic!(
+                        "Error while seeking offset {} in {}",
+                        seek_offset, G_LEVELS_LST_FILENAME
+                    )
+                });
             file.read_exact(&mut file_data)
                 .unwrap_or_else(|_| panic!("Error while reading {}", G_LEVELS_LST_FILENAME));
 

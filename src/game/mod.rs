@@ -55,14 +55,14 @@ use button_borders::{
 use demo::DemoManager;
 use game_states::GameStates;
 use globals::*;
-use graphics::{Graphics, PaletteType, K_FULL_SCREEN_FRAMEBUFFER_LENGTH, K_MOVING_BITMAP_WIDTH};
-use keyboard::{Keys, UserInput, K_USER_INPUT_SPACE_AND_DIRECTION_OFFSET};
-use mouse::{Mouse, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT};
+use graphics::{Graphics, K_FULL_SCREEN_FRAMEBUFFER_LENGTH, K_MOVING_BITMAP_WIDTH, PaletteType};
+use keyboard::{K_USER_INPUT_SPACE_AND_DIRECTION_OFFSET, Keys, UserInput};
+use mouse::{MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, Mouse};
+use sdl2::EventPump;
 use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
 use sdl2::keyboard::Scancode;
 use sdl2::sys::SDL_EventType;
-use sdl2::EventPump;
 use sounds::Sounds;
 use std::cell::RefCell;
 use std::fs::File;
@@ -187,9 +187,12 @@ impl Game<'_> {
             events,
             sdl_context,
             g_random_generator_seed: 0,
-            g_player_list_data: Box::new([(); K_NUMBER_OF_PLAYERS].map(|_|Box::new( PlayerEntry::new()))),
-            g_hall_of_fame_data: Box::new([(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES]
-                .map(|_| Box::new(HallOfFameEntry::new()))),
+            g_player_list_data: Box::new(
+                [(); K_NUMBER_OF_PLAYERS].map(|_| Box::new(PlayerEntry::new())),
+            ),
+            g_hall_of_fame_data: Box::new(
+                [(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES].map(|_| Box::new(HallOfFameEntry::new())),
+            ),
             g_is_game_busy: false,
             g_is_debug_mode_enabled: false,
             is_joystick_enabled: false,
@@ -695,8 +698,12 @@ impl Game<'_> {
     fn read_hall_fame_lst(&mut self) {
         let path = format!("{}/{}", RESSOURCES_PATH, G_HALL_OF_FAME_LST_FILENAME);
         let hof_lst_file_path = Path::new(&path);
-        match hof_lst_file_path.try_exists().unwrap_or_else(|_| panic!("Can't check existence of file {}",
-                G_HALL_OF_FAME_LST_FILENAME)) {
+        match hof_lst_file_path.try_exists().unwrap_or_else(|_| {
+            panic!(
+                "Can't check existence of file {}",
+                G_HALL_OF_FAME_LST_FILENAME
+            )
+        }) {
             true => (),
             false => return, // No player file found
         }
@@ -816,8 +823,12 @@ impl Game<'_> {
     fn read_config(&mut self) {
         let path = format!("{}/{}", RESSOURCES_PATH, G_CONFIG_FILE_NAME);
         let cfg_file_path = Path::new(&path);
-        match cfg_file_path.try_exists().unwrap_or_else(|_| panic!("Can't check existence of file {}",
-                G_HALL_OF_FAME_LST_FILENAME)) {
+        match cfg_file_path.try_exists().unwrap_or_else(|_| {
+            panic!(
+                "Can't check existence of file {}",
+                G_HALL_OF_FAME_LST_FILENAME
+            )
+        }) {
             true => (),
             false => {
                 self.default_config();
@@ -958,7 +969,8 @@ impl Game<'_> {
         let _current_player_level_state = current_player_entry.level_state;
 
         // Sets everything to 6 which seems to mean all levels are blocked
-        *self.states.g_current_player_padded_level_data = [K_SKIPPED_LEVEL_ENTRY_COLOR; K_NUMBER_OF_LEVEL_WITH_PADDING];
+        *self.states.g_current_player_padded_level_data =
+            [K_SKIPPED_LEVEL_ENTRY_COLOR; K_NUMBER_OF_LEVEL_WITH_PADDING];
         for i in 0..K_NUMBER_OF_LEVELS {
             self.states
                 .set_g_current_player_level_data(i, K_BLOCKED_LEVEL_ENTRY_COLOR);
@@ -1032,10 +1044,9 @@ impl Game<'_> {
             self.states.g_current_selected_level_index = next_level_to_play;
         }
 
-        if next_level_to_play == 1
-            && current_player_entry.name == "--------" {
-                next_level_to_play = 0;
-            }
+        if next_level_to_play == 1 && current_player_entry.name == "--------" {
+            next_level_to_play = 0;
+        }
 
         current_player_entry.next_level_to_play = next_level_to_play;
     }
@@ -1054,7 +1065,9 @@ impl Game<'_> {
         let prev_player_name = if self.states.g_current_player_index == 0 {
             String::from("        ") // just 8 spaces :shrug:
         } else {
-            self.g_player_list_data[self.states.g_current_player_index - 1].name.clone()
+            self.g_player_list_data[self.states.g_current_player_index - 1]
+                .name
+                .clone()
         };
 
         self.graphics
@@ -1063,7 +1076,9 @@ impl Game<'_> {
         let next_player_name = if self.states.g_current_player_index >= K_NUMBER_OF_PLAYERS - 1 {
             String::from("        ") // just 8 spaces :shrug:
         } else {
-            self.g_player_list_data[self.states.g_current_player_index + 1].name.clone()
+            self.g_player_list_data[self.states.g_current_player_index + 1]
+                .name
+                .clone()
         };
 
         self.graphics
@@ -1095,7 +1110,11 @@ impl Game<'_> {
     }
 
     fn convert_level_number_to_3_digit_string_with_padding_0(&mut self, value: u8) {
-        log::debug!("convert_level_number_to_3_digit_string_with_padding_0. previous filename = {}, value = {}", self.demo_manager.g_sp_demo_filename, value);
+        log::debug!(
+            "convert_level_number_to_3_digit_string_with_padding_0. previous filename = {}, value = {}",
+            self.demo_manager.g_sp_demo_filename,
+            value
+        );
         let s = format!("{:03}", value.to_string());
         self.demo_manager
             .g_sp_demo_filename
@@ -1280,16 +1299,16 @@ impl Game<'_> {
                 self.g_should_exit_game = true;
                 break;
             } //else if self.keyboard.gIsEscapeKeyPressed
-              // ||  getGameControllerButtonBack() TODO implement controller
-              /*{
-                  runAdvancedOptionsRootMenu();
-              } else if (isRotateLevelSetAscendingButtonPressed()) {
-                  self.throttled_rotate_level_set(0);
-                  continue; // This allows the throttling effect to act
-              } else if (isRotateLevelSetDescendingButtonPressed()) {
-                  self.throttled_rotate_level_set(1);
-                  continue; // This allows the throttling effect to act
-              }*/
+            // ||  getGameControllerButtonBack() TODO implement controller
+            /*{
+                runAdvancedOptionsRootMenu();
+            } else if (isRotateLevelSetAscendingButtonPressed()) {
+                self.throttled_rotate_level_set(0);
+                continue; // This allows the throttling effect to act
+            } else if (isRotateLevelSetDescendingButtonPressed()) {
+                self.throttled_rotate_level_set(1);
+                continue; // This allows the throttling effect to act
+            }*/
             if self.g_should_exit_game {
                 break;
             }
@@ -1603,8 +1622,7 @@ impl Game<'_> {
             for y in 0..K_SCREEN_HEIGHT {
                 // Main menu side
                 for x in 0..(K_SCREEN_WIDTH - limit_from_right) {
-                    let color =
-                        menu_screen_pixels[y * K_SCREEN_WIDTH + x + limit_from_right];
+                    let color = menu_screen_pixels[y * K_SCREEN_WIDTH + x + limit_from_right];
                     self.graphics
                         .video
                         .borrow_mut()
@@ -1613,8 +1631,7 @@ impl Game<'_> {
 
                 // GFX background side
                 for x in limit_from_left..K_SCREEN_WIDTH {
-                    let color =
-                        current_screen_pixels[y * K_SCREEN_WIDTH + x - limit_from_left];
+                    let color = current_screen_pixels[y * K_SCREEN_WIDTH + x - limit_from_left];
                     self.graphics
                         .video
                         .borrow_mut()
@@ -2082,16 +2099,15 @@ impl Game<'_> {
             }
         }
 
-        if !self.g_is_debug_mode_enabled
-            && number_of_skipped_levels >= 3 {
-                self.draw_text_with_chars6_font_with_opaque_background_if_possible(
-                    168,
-                    127,
-                    6,
-                    "SKIP NOT POSSIBLE      ".to_string(),
-                );
-                return;
-            }
+        if !self.g_is_debug_mode_enabled && number_of_skipped_levels >= 3 {
+            self.draw_text_with_chars6_font_with_opaque_background_if_possible(
+                168,
+                127,
+                6,
+                "SKIP NOT POSSIBLE      ".to_string(),
+            );
+            return;
+        }
 
         if self
             .states
@@ -2575,9 +2591,7 @@ impl Game<'_> {
     fn handle_ok_button_click(&mut self) {
         log::info!("handle_ok_button_click");
 
-        if self.g_player_list_data[self.states.g_current_player_index].name
-            == "--------"
-        {
+        if self.g_player_list_data[self.states.g_current_player_index].name == "--------" {
             self.draw_text_with_chars6_font_with_opaque_background_if_possible(
                 168,
                 127,
@@ -2632,7 +2646,8 @@ impl Game<'_> {
         }
         self.states.g_should_leave_main_menu = true;
         self.g_is_playing_demo = false;
-        self.states.g_should_update_total_level_time = current_level_color != K_COMPLETED_LEVEL_ENTRY_COLOR;
+        self.states.g_should_update_total_level_time =
+            current_level_color != K_COMPLETED_LEVEL_ENTRY_COLOR;
 
         self.prepare_demo_recording_filename();
         self.convert_level_number_to_3_digit_string_with_padding_0(
@@ -2974,7 +2989,9 @@ impl Game<'_> {
 
         for i in 0..K_NUMBER_OF_HALL_OF_FAME_ENTRIES {
             file.write_all(&self.g_hall_of_fame_data[i].to_raw())
-                .unwrap_or_else(|_| panic!("Error while writing to {}", G_HALL_OF_FAME_LST_FILENAME));
+                .unwrap_or_else(|_| {
+                    panic!("Error while writing to {}", G_HALL_OF_FAME_LST_FILENAME)
+                });
         }
     }
 
@@ -3041,10 +3058,11 @@ impl Game<'_> {
                     new_entry_insert_index = i;
                     break;
                 } else if current_player_entry.minutes == entry.minutes
-                    && current_player_entry.seconds < entry.seconds {
-                        new_entry_insert_index = i;
-                        break;
-                    }
+                    && current_player_entry.seconds < entry.seconds
+                {
+                    new_entry_insert_index = i;
+                    break;
+                }
             }
         }
 
@@ -3419,8 +3437,10 @@ impl Game<'_> {
         if self.g_is_forced_cheat_mode {
             self.g_player_list_data[0].level_state = [PlayerLevelState::Skipped; K_NUMBER_OF_LEVELS]
         } else {
-            *self.g_player_list_data = [(); K_NUMBER_OF_PLAYERS].map(|_| Box::new(PlayerEntry::new()));
-            *self.g_hall_of_fame_data = [(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES].map(|_| Box::new(HallOfFameEntry::new()));
+            *self.g_player_list_data =
+                [(); K_NUMBER_OF_PLAYERS].map(|_| Box::new(PlayerEntry::new()));
+            *self.g_hall_of_fame_data =
+                [(); K_NUMBER_OF_HALL_OF_FAME_ENTRIES].map(|_| Box::new(HallOfFameEntry::new()));
             self.read_hall_fame_lst();
             self.read_players_lst();
         }
@@ -3761,11 +3781,8 @@ impl Game<'_> {
                         let color = self
                             .graphics
                             .get_pixel_from_bitmap(BitmapType::FixedDecoded, src_address);
-                        self.graphics.set_pixel(
-                            DestinationSurface::Level,
-                            dst_address,
-                            color,
-                        );
+                        self.graphics
+                            .set_pixel(DestinationSurface::Level, dst_address, color);
                     }
                 }
             }
@@ -3788,24 +3805,24 @@ impl Game<'_> {
         //gIsRecordingDemo != 0
         // Recording demo?
         { /*
-             self.graphics.draw_text_with_chars8_font_to_game_panel(
-                 72,
-                 3,
-                 8,
-                 "  DEMO  ".to_string(),
-             );
-             self.graphics.draw_text_with_chars8_font_to_game_panel(
-                 16,
-                 14,
-                 8,
-                 gCurrentDemoLevelName,
-             );
-             self.graphics.draw_text_with_chars8_font_to_game_panel(
-                 64,
-                 14,
-                 8,
-                 gRecordingDemoMessage,
-             );*/
+            self.graphics.draw_text_with_chars8_font_to_game_panel(
+            72,
+            3,
+            8,
+            "  DEMO  ".to_string(),
+            );
+            self.graphics.draw_text_with_chars8_font_to_game_panel(
+            16,
+            14,
+            8,
+            gCurrentDemoLevelName,
+            );
+            self.graphics.draw_text_with_chars8_font_to_game_panel(
+            64,
+            14,
+            8,
+            gRecordingDemoMessage,
+            );*/
         } else if self.g_is_playing_demo
         // Playing demo?
         {
@@ -3939,15 +3956,18 @@ impl Game<'_> {
             number_of_something += 1;
 
             if self.states.g_current_level_state[current_tile].tile == 0xf1 {
-                self.states.g_current_level_state[current_tile].tile = LevelTileType::Explosion as u8;
+                self.states.g_current_level_state[current_tile].tile =
+                    LevelTileType::Explosion as u8;
                 continue; // jmp short loc_4A3B0
             }
 
             if !self.g_is_game_busy
-                && self.states.g_current_level_state[current_tile].tile == LevelTileType::Infotron as u8 {
-                    number_of_infotrons += 1;
-                    continue; // jmp short loc_4A3B0
-                }
+                && self.states.g_current_level_state[current_tile].tile
+                    == LevelTileType::Infotron as u8
+            {
+                number_of_infotrons += 1;
+                continue; // jmp short loc_4A3B0
+            }
             // TODO: what are these gIsGameBusy for??
             if (self.g_is_game_busy
                 || self.states.g_current_level_state[current_tile].state != 0
@@ -3956,70 +3976,89 @@ impl Game<'_> {
                 && (self.g_is_game_busy
                     || self.states.g_current_level_state[current_tile].state != 0
                     || self.states.g_current_level_state[current_tile].tile != LevelTileType::Electron as u8)
-                //jz  short loc_4A379
+            //jz  short loc_4A379
+            {
+                if (self.states.g_current_level_state[current_tile].state == 0
+                    && self.states.g_current_level_state[current_tile].tile
+                        == LevelTileType::HorizontalChipLeft as u8)
+                    || (self.states.g_current_level_state[current_tile].state == 0
+                        && self.states.g_current_level_state[current_tile].tile
+                            == LevelTileType::HorizontalChipRight as u8)
+                    || (self.states.g_current_level_state[current_tile].state == 0
+                        && self.states.g_current_level_state[current_tile].tile
+                            == LevelTileType::HorizontalChipTop as u8)
+                    || (self.states.g_current_level_state[current_tile].state == 0
+                        && self.states.g_current_level_state[current_tile].tile
+                            == LevelTileType::HorizontalChipBottom as u8)
                 {
-                    if (self.states.g_current_level_state[current_tile].state == 0
-                        && self.states.g_current_level_state[current_tile].tile == LevelTileType::HorizontalChipLeft as u8)
-                        || (self.states.g_current_level_state[current_tile].state == 0
-                            && self.states.g_current_level_state[current_tile].tile == LevelTileType::HorizontalChipRight as u8)
-                        || (self.states.g_current_level_state[current_tile].state == 0
-                            && self.states.g_current_level_state[current_tile].tile == LevelTileType::HorizontalChipTop as u8)
-                        || (self.states.g_current_level_state[current_tile].state == 0
-                            && self.states.g_current_level_state[current_tile].tile == LevelTileType::HorizontalChipBottom as u8)
-                    {
-                        self.states.g_current_level_state[current_tile].tile = LevelTileType::Chip as u8; // mov word ptr [si], 5
-                        self.states.g_current_level_state[current_tile].state = 0;
-                        continue; // jmp short loc_4A3B0
-                    }
-                    if self.states.g_current_level_state[current_tile].state == 0
-                        && self.states.g_current_level_state[current_tile].tile >= LevelTileType::Hardware2 as u8
-                        && self.states.g_current_level_state[current_tile].tile <= LevelTileType::Hardware11 as u8
-                    {
-                        self.states.g_current_level_state[current_tile].tile = LevelTileType::Hardware as u8; // mov word ptr [si], 6
-                        self.states.g_current_level_state[current_tile].state = 0;
-                        continue; // jmp short loc_4A3B0
-                    }
+                    self.states.g_current_level_state[current_tile].tile =
+                        LevelTileType::Chip as u8; // mov word ptr [si], 5
+                    self.states.g_current_level_state[current_tile].state = 0;
+                    continue; // jmp short loc_4A3B0
+                }
+                if self.states.g_current_level_state[current_tile].state == 0
+                    && self.states.g_current_level_state[current_tile].tile
+                        >= LevelTileType::Hardware2 as u8
+                    && self.states.g_current_level_state[current_tile].tile
+                        <= LevelTileType::Hardware11 as u8
+                {
+                    self.states.g_current_level_state[current_tile].tile =
+                        LevelTileType::Hardware as u8; // mov word ptr [si], 6
+                    self.states.g_current_level_state[current_tile].state = 0;
+                    continue; // jmp short loc_4A3B0
+                }
 
-                    if self.states.g_current_level_state[current_tile].state == 0
-                        && self.states.g_current_level_state[current_tile].tile >= LevelTileType::SportRight as u8
-                        && self.states.g_current_level_state[current_tile].tile <= LevelTileType::SportUp as u8
-                    {
-                        self.states.g_current_level_state[current_tile].tile -= 4; // Converts Sport[Direction] to Port[Direction]
-                        self.states.g_current_level_state[current_tile].state = 1;
-                        continue;
-                    }
-
+                if self.states.g_current_level_state[current_tile].state == 0
+                    && self.states.g_current_level_state[current_tile].tile
+                        >= LevelTileType::SportRight as u8
+                    && self.states.g_current_level_state[current_tile].tile
+                        <= LevelTileType::SportUp as u8
+                {
+                    self.states.g_current_level_state[current_tile].tile -= 4; // Converts Sport[Direction] to Port[Direction]
+                    self.states.g_current_level_state[current_tile].state = 1;
                     continue;
                 }
 
-            let left_tile = i-1;
-            let above_tile = i-K_LEVEL_WIDTH;
+                continue;
+            }
+
+            let left_tile = i - 1;
+            let above_tile = i - K_LEVEL_WIDTH;
             let right_tile = i + 1;
 
-            if self.states.g_current_level_state[current_tile].state != 0 || self.states.g_current_level_state[current_tile].tile != LevelTileType::Electron as u8
+            if self.states.g_current_level_state[current_tile].state != 0
+                || self.states.g_current_level_state[current_tile].tile
+                    != LevelTileType::Electron as u8
             //jz  short loc_4A379
             {
-                if self.states.g_current_level_state[left_tile].tile == (LevelTileType::Space as u8) && self.states.g_current_level_state[left_tile].state == 0
+                if self.states.g_current_level_state[left_tile].tile == (LevelTileType::Space as u8)
+                    && self.states.g_current_level_state[left_tile].state == 0
                 //cmp word ptr [si-2], 0
                 {
                     self.states.g_current_level_state[current_tile].state = 1;
                     continue; // jmp short loc_4A3B0
                 }
-                if self.states.g_current_level_state[above_tile].tile == (LevelTileType::Space as u8) && self.states.g_current_level_state[above_tile].state == 0
+                if self.states.g_current_level_state[above_tile].tile
+                    == (LevelTileType::Space as u8)
+                    && self.states.g_current_level_state[above_tile].state == 0
                 //cmp word ptr [si-78h], 0
                 {
                     self.states.g_current_level_state[above_tile].state = 0x10;
-                    self.states.g_current_level_state[above_tile].tile = LevelTileType::SnikSnak as u8;
+                    self.states.g_current_level_state[above_tile].tile =
+                        LevelTileType::SnikSnak as u8;
                     // mov word ptr [si], 0FFFFh
                     self.states.g_current_level_state[current_tile].state = 0xFF;
                     self.states.g_current_level_state[current_tile].tile = 0xFF;
                     continue; // jmp short loc_4A3B0
                 }
-                if self.states.g_current_level_state[right_tile].tile == (LevelTileType::Space as u8) && self.states.g_current_level_state[right_tile].state == 0
+                if self.states.g_current_level_state[right_tile].tile
+                    == (LevelTileType::Space as u8)
+                    && self.states.g_current_level_state[right_tile].state == 0
                 //cmp word ptr [si+2], 0
                 {
                     self.states.g_current_level_state[right_tile].state = 0x28;
-                    self.states.g_current_level_state[right_tile].tile = LevelTileType::SnikSnak as u8;
+                    self.states.g_current_level_state[right_tile].tile =
+                        LevelTileType::SnikSnak as u8;
                     self.states.g_current_level_state[current_tile].state = 0xFF;
                     self.states.g_current_level_state[current_tile].tile = 0xFF;
                     continue; // jmp short loc_4A3B0
@@ -4027,13 +4066,15 @@ impl Game<'_> {
 
                 continue;
             }
-            if self.states.g_current_level_state[left_tile].tile == LevelTileType::Space as u8 && self.states.g_current_level_state[left_tile].state == 0
+            if self.states.g_current_level_state[left_tile].tile == LevelTileType::Space as u8
+                && self.states.g_current_level_state[left_tile].state == 0
             //cmp word ptr [si-2], 0
             {
                 self.states.g_current_level_state[current_tile].state = 1; //mov byte ptr [si+1], 1
                 continue; // jmp short loc_4A3B0
             }
-            if self.states.g_current_level_state[above_tile].tile == LevelTileType::Space as u8 && self.states.g_current_level_state[above_tile].state == 0
+            if self.states.g_current_level_state[above_tile].tile == LevelTileType::Space as u8
+                && self.states.g_current_level_state[above_tile].state == 0
             //cmp word ptr [si-78h], 0
             {
                 // mov word ptr [si-78h], 1018h
@@ -4044,7 +4085,8 @@ impl Game<'_> {
                 self.states.g_current_level_state[current_tile].tile = 0xFF;
                 continue; // jmp short loc_4A3B0
             }
-            if self.states.g_current_level_state[right_tile].tile == LevelTileType::Space as u8 && self.states.g_current_level_state[right_tile].state == 0
+            if self.states.g_current_level_state[right_tile].tile == LevelTileType::Space as u8
+                && self.states.g_current_level_state[right_tile].state == 0
             //cmp word ptr [si+2], 0
             {
                 self.states.g_current_level_state[right_tile].state = 0x28;

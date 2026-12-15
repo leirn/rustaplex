@@ -15,9 +15,9 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 use super::graphics::{G_BLACK_PALETTE, K_SCREEN_HEIGHT, K_SCREEN_WIDTH};
+use crate::game::K_FULL_SCREEN_FRAMEBUFFER_LENGTH;
 use crate::game::globals;
 use crate::game::graphics::ColorPalette;
-use crate::game::K_FULL_SCREEN_FRAMEBUFFER_LENGTH;
 use sdl2::pixels::{Palette, PixelFormatEnum};
 use sdl2::surface::Surface;
 use sdl2::video::{DisplayMode, FullscreenType};

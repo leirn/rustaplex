@@ -81,8 +81,10 @@ pub struct GameStates {
 impl GameStates {
     pub fn new() -> GameStates {
         GameStates {
-            g_current_level_state_with_padding: Box::new([StatefulLevelTile::default();
-                K_LEVEL_DATA_LENGTH + K_SIZE_OF_LEVEL_STATE_PRECEDING_PADDING]),
+            g_current_level_state_with_padding: Box::new(
+                [StatefulLevelTile::default();
+                    K_LEVEL_DATA_LENGTH + K_SIZE_OF_LEVEL_STATE_PRECEDING_PADDING],
+            ),
             g_current_level_state: Box::new([StatefulLevelTile::default(); K_LEVEL_DATA_LENGTH]),
             g_explosion_timers: Box::new([0; K_LEVEL_DATA_LENGTH]),
             g_is_gravity_enabled: 0,

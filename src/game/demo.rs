@@ -128,7 +128,11 @@ impl DemoManager {
         }
     }
 
-    pub fn get_level_number_from_original_demo_file(&self, _file: File, _file_length: u64) -> usize {
+    pub fn get_level_number_from_original_demo_file(
+        &self,
+        _file: File,
+        _file_length: u64,
+    ) -> usize {
         0
     }
 
@@ -167,8 +171,8 @@ impl DemoManager {
                 true => (),
                 false => return i as u8,
             }
-            let mut file =
-                File::open(file_path).unwrap_or_else(|_| panic!("Error while opening {}", filename));
+            let mut file = File::open(file_path)
+                .unwrap_or_else(|_| panic!("Error while opening {}", filename));
 
             if self.g_is_sp_demo_available_to_run == 1 {
                 // Select demo from command line not implemented
@@ -232,10 +236,11 @@ impl DemoManager {
             if (demo_last_byte_index == 0xffff // this would mean bx was 0. is this possible?
                 || number_of_demo_bytes_read <= 1 // this means the demo is empty (only has levelNumber or nothing)
                 || self.g_demos.demo_data[demo_last_byte_index] != 0xff)
-                && demo_last_byte_index < K_BASE_DEMO_SIZE {
-                    number_of_demo_bytes_read += 1;
-                    self.g_demos.demo_data[demo_last_byte_index + 1] = 0xff;
-                }
+                && demo_last_byte_index < K_BASE_DEMO_SIZE
+            {
+                number_of_demo_bytes_read += 1;
+                self.g_demos.demo_data[demo_last_byte_index + 1] = 0xff;
+            }
 
             self.g_demos.demo_first_indices[i] = self.g_demo_current_input_index;
             self.g_demo_current_input_index += number_of_demo_bytes_read as u16;
