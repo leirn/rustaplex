@@ -33,6 +33,7 @@ mod keyboard;
 pub mod level;
 mod mouse;
 mod murphy;
+mod objects;
 mod sounds;
 mod utils;
 pub mod video;
@@ -545,12 +546,12 @@ impl Game<'_> {
         }
     }
 
-    /// Port of updateMovingObjects(). Only Murphy is updated for now: zonks, infotrons,
+    /// Port of updateMovingObjects(). Murphy, zonks and infotrons are updated;
     /// enemies, disks and terminals are still frozen.
     fn update_moving_objects(&mut self) {
         self.states.g_murphy_location = self.update_murphy(self.states.g_murphy_location);
 
-        // TODO: call the update function of every moving object (movingFunctions in C)
+        self.update_moving_tiles();
 
         if !self.states.g_should_kill_murphy && self.states.g_is_murphy_updated {
             return;

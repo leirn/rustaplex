@@ -34,29 +34,29 @@ use crate::game::graphics::K_TILE_SIZE;
 use crate::game::keyboard::UserInput;
 use crate::game::level::Level;
 
-const W: usize = K_LEVEL_WIDTH;
+pub(super) const W: usize = K_LEVEL_WIDTH;
 
-const SPACE: u8 = LevelTileType::Space as u8;
-const ZONK: u8 = LevelTileType::Zonk as u8;
-const BASE: u8 = LevelTileType::Base as u8;
-const MURPHY: u8 = LevelTileType::Murphy as u8;
-const INFOTRON: u8 = LevelTileType::Infotron as u8;
-const CHIP: u8 = LevelTileType::Chip as u8;
-const EXIT: u8 = LevelTileType::Exit as u8;
-const ORANGE_DISK: u8 = LevelTileType::OrangeDisk as u8;
-const PORT_RIGHT: u8 = LevelTileType::PortRight as u8;
-const PORT_DOWN: u8 = LevelTileType::PortDown as u8;
-const PORT_LEFT: u8 = LevelTileType::PortLeft as u8;
-const PORT_UP: u8 = LevelTileType::PortUp as u8;
-const SNIK_SNAK: u8 = LevelTileType::SnikSnak as u8;
-const YELLOW_DISK: u8 = LevelTileType::YellowDisk as u8;
-const TERMINAL: u8 = LevelTileType::Terminal as u8;
-const RED_DISK: u8 = LevelTileType::RedDisk as u8;
-const PORT_VERTICAL: u8 = LevelTileType::PortVertical as u8;
-const PORT_HORIZONTAL: u8 = LevelTileType::PortHorizontal as u8;
-const PORT_4_WAY: u8 = LevelTileType::Port4Way as u8;
-const BUG: u8 = LevelTileType::Bug as u8;
-const EXPLOSION: u8 = LevelTileType::Explosion as u8;
+pub(super) const SPACE: u8 = LevelTileType::Space as u8;
+pub(super) const ZONK: u8 = LevelTileType::Zonk as u8;
+pub(super) const BASE: u8 = LevelTileType::Base as u8;
+pub(super) const MURPHY: u8 = LevelTileType::Murphy as u8;
+pub(super) const INFOTRON: u8 = LevelTileType::Infotron as u8;
+pub(super) const CHIP: u8 = LevelTileType::Chip as u8;
+pub(super) const EXIT: u8 = LevelTileType::Exit as u8;
+pub(super) const ORANGE_DISK: u8 = LevelTileType::OrangeDisk as u8;
+pub(super) const PORT_RIGHT: u8 = LevelTileType::PortRight as u8;
+pub(super) const PORT_DOWN: u8 = LevelTileType::PortDown as u8;
+pub(super) const PORT_LEFT: u8 = LevelTileType::PortLeft as u8;
+pub(super) const PORT_UP: u8 = LevelTileType::PortUp as u8;
+pub(super) const SNIK_SNAK: u8 = LevelTileType::SnikSnak as u8;
+pub(super) const YELLOW_DISK: u8 = LevelTileType::YellowDisk as u8;
+pub(super) const TERMINAL: u8 = LevelTileType::Terminal as u8;
+pub(super) const RED_DISK: u8 = LevelTileType::RedDisk as u8;
+pub(super) const PORT_VERTICAL: u8 = LevelTileType::PortVertical as u8;
+pub(super) const PORT_HORIZONTAL: u8 = LevelTileType::PortHorizontal as u8;
+pub(super) const PORT_4_WAY: u8 = LevelTileType::Port4Way as u8;
+pub(super) const BUG: u8 = LevelTileType::Bug as u8;
+pub(super) const EXPLOSION: u8 = LevelTileType::Explosion as u8;
 
 /// Neighbour offsets and per-direction constants used by the direction handlers.
 #[derive(Clone, Copy, PartialEq)]
@@ -72,32 +72,32 @@ impl Game<'_> {
     // Small helpers on the level state
     // ---------------------------------------------------------------------
 
-    fn tile_at(&self, position: usize) -> u8 {
+    pub(super) fn tile_at(&self, position: usize) -> u8 {
         self.states.g_current_level_state[position].tile
     }
 
-    fn state_at(&self, position: usize) -> u8 {
+    pub(super) fn state_at(&self, position: usize) -> u8 {
         self.states.g_current_level_state[position].state
     }
 
     /// True when the tile is `tile` and nothing is happening on it (state 0).
-    fn is_idle(&self, position: usize, tile: u8) -> bool {
+    pub(super) fn is_idle(&self, position: usize, tile: u8) -> bool {
         let t = self.states.g_current_level_state[position];
         t.state == 0 && t.tile == tile
     }
 
-    fn set_tile(&mut self, position: usize, tile: u8, state: u8) {
+    pub(super) fn set_tile(&mut self, position: usize, tile: u8, state: u8) {
         let t = &mut self.states.g_current_level_state[position];
         t.tile = tile;
         t.state = state;
     }
 
-    fn set_state(&mut self, position: usize, state: u8) {
+    pub(super) fn set_state(&mut self, position: usize, state: u8) {
         self.states.g_current_level_state[position].state = state;
     }
 
     /// Empties the tile unless an explosion is going on there.
-    fn clear_unless_exploding(&mut self, position: usize) {
+    pub(super) fn clear_unless_exploding(&mut self, position: usize) {
         if self.tile_at(position) != EXPLOSION {
             self.set_tile(position, SPACE, 0);
         }
