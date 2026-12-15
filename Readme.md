@@ -5,11 +5,18 @@
 
 This project aims at creating a Rust port of Supaplex.
 
-It is freely and largely inspired but the great work within [open-supaplex](https://github.com/sergiou87/open-supaplex).
+It is a port to Rust of [OpenSupaplex](https://github.com/sergiou87/open-supaplex) by Sergio Padrino, itself a reimplementation in C of the original game. Most of the game logic is translated from OpenSupaplex.
 
 ## Licence
 
-This software is distributed under licence GPL V3.
+Rustaplex is a derivative work of OpenSupaplex (Copyright (c) 2020 Sergio Padrino, GPL v3).
+It is distributed under the GNU General Public License, version 3 only. See [LICENSE](LICENSE).
+
+The files in `resources/` come from the original Supaplex game, now distributed as freeware.
+They belong to their original authors and are not covered by the GPL.
+
+`SDL2.dll` and `SDL2_mixer.dll` are binaries of [SDL2](https://www.libsdl.org/) and
+[SDL2_mixer](https://github.com/libsdl-org/SDL_mixer), distributed under the zlib license.
 
 ## Known limitations
 
