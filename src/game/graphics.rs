@@ -1098,6 +1098,37 @@ impl Graphics<'_> {
         //drawMouseCursor();
     }
 
+    /// Scrolls the screen of a terminal by one line (scrollTerminalScreen).
+    pub fn scroll_terminal_screen(&mut self, position: usize) {
+        if self.fast_mode == FastModeType::Ultra {
+            return;
+        }
+
+        let tile_x = position % K_LEVEL_WIDTH - 1;
+        let tile_y = position / K_LEVEL_WIDTH - 1;
+        let x = K_LEVEL_EDGE_SIZE + tile_x * K_TILE_SIZE;
+        let y = K_LEVEL_EDGE_SIZE + tile_y * K_TILE_SIZE;
+
+        let mut source = y * K_LEVEL_BITMAP_WIDTH + x;
+        let mut dest = source;
+
+        // The second line goes to the bottom, the 9 lines below it move up
+        dest += K_LEVEL_BITMAP_WIDTH * 10;
+        source += K_LEVEL_BITMAP_WIDTH * 2;
+        self.g_level_bitmap_data
+            .copy_within(source..source + K_TILE_SIZE, dest);
+
+        dest -= K_LEVEL_BITMAP_WIDTH * 8;
+        source += K_LEVEL_BITMAP_WIDTH;
+
+        for _ in 0..9 {
+            self.g_level_bitmap_data
+                .copy_within(source..source + K_TILE_SIZE, dest);
+            dest += K_LEVEL_BITMAP_WIDTH;
+            source += K_LEVEL_BITMAP_WIDTH;
+        }
+    }
+
     /// Erases the red disk counter area of the game panel (clearAdditionalInfoInGamePanel).
     pub fn clear_additional_info_in_game_panel(&mut self) {
         const SPRITE_HEIGHT: usize = 7;

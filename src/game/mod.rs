@@ -167,6 +167,7 @@ pub struct Game<'a> {
     word_58467: bool,
     byte_5A19B: bool,
     byte_5A323: bool,
+    g_last_game_clock_tick: Instant,
     g_game_speed: u8,
     g_is_main_menu: bool,
     g_has_user_interrupted_demo: bool,
@@ -233,6 +234,7 @@ impl Game<'_> {
             word_58467: true,
             byte_5A19B: false,
             byte_5A323: false,
+            g_last_game_clock_tick: Instant::now(),
             g_game_speed: K_DEFAULT_GAME_SPEED,
             byte_50919: 0,
             should_quit_option_menu: false,
@@ -449,9 +451,11 @@ impl Game<'_> {
 
         self.states.g_planted_red_disk_countdown = 0;
         self.byte_5A323 = false;
+        self.g_last_game_clock_tick = Instant::now();
 
         loop {
             let iteration_start = Instant::now();
+            self.update_game_clock();
 
             self.int9handler();
             self.handle_game_user_input();
@@ -495,6 +499,32 @@ impl Game<'_> {
         self.g_has_user_cheated = false;
         if user_did_not_cheat && self.states.g_should_update_total_level_time && !self.byte_5A323 {
             self.add_current_game_time_to_player();
+        }
+    }
+
+    /// Game time of the panel. The original game counts it in its timer interrupt
+    /// (int8handler, every 20 ms); here the 20 ms ticks are counted from real time.
+    fn update_game_clock(&mut self) {
+        const TICK: Duration = Duration::from_millis(20);
+        while self.g_last_game_clock_tick.elapsed() >= TICK {
+            self.g_last_game_clock_tick += TICK;
+            if !self.states.g_is_game_running {
+                continue;
+            }
+            self.states.g_aux_game_seconds_20ms_accumulator += 1;
+            if self.states.g_aux_game_seconds_20ms_accumulator < 50 {
+                continue;
+            }
+            self.states.g_aux_game_seconds_20ms_accumulator = 0;
+            self.states.g_game_seconds += 1;
+            if self.states.g_game_seconds >= 60 {
+                self.states.g_game_seconds = 0;
+                self.states.g_game_minutes += 1;
+                if self.states.g_game_minutes >= 60 {
+                    self.states.g_game_minutes = 0;
+                    self.states.g_game_hours = self.states.g_game_hours.wrapping_add(1);
+                }
+            }
         }
     }
 
@@ -548,8 +578,7 @@ impl Game<'_> {
         }
     }
 
-    /// Port of updateMovingObjects(). Murphy, zonks, infotrons, enemies and
-    /// explosions are updated; orange disks, terminals and bugs are still frozen.
+    /// Port of updateMovingObjects(): Murphy, then every moving object of the level.
     fn update_moving_objects(&mut self) {
         self.states.g_murphy_location = self.update_murphy(self.states.g_murphy_location);
 
@@ -931,7 +960,7 @@ impl Game<'_> {
         self.g_random_generator_seed = high_value ^ low_value;
     }
 
-    fn generate_random_number(&mut self) -> u16 {
+    pub(super) fn generate_random_number(&mut self) -> u16 {
         let mut some_value = self.g_random_generator_seed;
         // 16 bits arithmetic, overflows are expected as in the original
         some_value = some_value.wrapping_mul(0x5E5); // 1509
@@ -3946,21 +3975,21 @@ impl Game<'_> {
                 << 8)
                 + (self.states.g_last_drawn_minutes_and_seconds & 0x00FF); // byte
             self.graphics.draw_text_with_chars8_font_to_game_panel(
-                208,
+                184,
                 3,
                 6,
                 format!("{:02}", self.states.g_game_minutes),
-            );
+            ); // minutes
         }
 
         if self.states.g_last_drawn_hours != self.states.g_game_hours {
             self.states.g_last_drawn_hours = self.states.g_game_hours;
             self.graphics.draw_text_with_chars8_font_to_game_panel(
-                208,
+                160,
                 3,
                 6,
                 format!("{:02}", self.states.g_game_hours),
-            );
+            ); // hours
         }
     }
 
