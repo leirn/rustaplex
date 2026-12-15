@@ -16,52 +16,59 @@
 */
 
 mod game;
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use game::Game;
-use log::info;
-use std::env;
+use log::{LevelFilter, info};
 use std::thread;
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum LogLevel {
+    Trace,
+    Debug,
+    Info,
+    Warn,
+    Error,
+    Off,
+}
+
+impl From<LogLevel> for LevelFilter {
+    fn from(level: LogLevel) -> Self {
+        match level {
+            LogLevel::Trace => LevelFilter::Trace,
+            LogLevel::Debug => LevelFilter::Debug,
+            LogLevel::Info => LevelFilter::Info,
+            LogLevel::Warn => LevelFilter::Warn,
+            LogLevel::Error => LevelFilter::Error,
+            LogLevel::Off => LevelFilter::Off,
+        }
+    }
+}
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 struct Args {
-    /// Log level. Can be any value within debug, info, warn, error, critical, none
-    #[arg(short, long)]
-    loglevel: Option<String>,
+    /// Log level (overrides RUST_LOG when given)
+    #[arg(short, long, value_enum)]
+    loglevel: Option<LogLevel>,
     // TODO : add custom level file
 }
 
 fn main() {
     let args = Args::parse();
 
-    let loglevel = match args.loglevel {
-        Some(level) => {
-            if level != String::from("debug")
-                && level != String::from("info")
-                && level != String::from("warn")
-                && level != String::from("error")
-                && level != String::from("critical")
-            {
-                String::from("debug")
-            } else {
-                level
-            }
-        }
-        None => String::from("debug"),
-    };
+    let mut logger = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("debug"));
+    if let Some(level) = args.loglevel {
+        logger.filter_level(level.into());
+    }
+    logger.init();
 
-    env::set_var("RUST_LOG", loglevel);
-    env::set_var("RUST_BACKTRACE", "1");
-    env_logger::init();
+    info!("Start Rustaplex {}", env!("CARGO_PKG_VERSION"));
 
-    info!("Start Rustaplex 0.1");
+    // The original game relies on large stack-allocated buffers.
+    let child = thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(move || Game::new().start())
+        .expect("failed to spawn game thread");
 
-    let child = thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || {
-        return Game::new().start();
-    }).unwrap();
-
-    let matches = child.join().unwrap();
-
-    //let mut game = Box::new(Game::new());
-    //game.start();
+    child.join().expect("game thread panicked");
 }
