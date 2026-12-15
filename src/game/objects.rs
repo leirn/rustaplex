@@ -108,16 +108,23 @@ impl Game<'_> {
             if (tile & LevelTileType::SportRight as u8) == 0 || tile >= 0x20 {
                 continue;
             }
-            if tile == ZONK || tile == INFOTRON || tile == LevelTileType::Explosion as u8 {
+            if tile == ZONK
+                || tile == INFOTRON
+                || tile == SNIK_SNAK
+                || tile == LevelTileType::Electron as u8
+                || tile == LevelTileType::Explosion as u8
+            {
                 moving.push((i, tile));
             }
-            // TODO: orange disks, snik snaks, terminals, electrons, bugs
+            // TODO: orange disks, terminals, bugs
         }
 
         for (position, tile) in moving {
             match tile {
                 ZONK => self.update_zonk_tiles(position),
                 INFOTRON => self.update_infotron_tiles(position),
+                SNIK_SNAK => self.update_snik_snak_tiles(position),
+                t if t == LevelTileType::Electron as u8 => self.update_electron_tiles(position),
                 _ => self.update_explosion_tiles(position),
             }
         }
