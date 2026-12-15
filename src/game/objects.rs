@@ -18,7 +18,7 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-//! Falling objects: zonks and infotrons.
+//! Falling objects: zonks and infotrons, and the dispatch of all moving objects.
 //! Ported from open-supaplex (updateZonkTiles, updateInfotronTiles,
 //! handleZonkStateAfterFallingOneTile, handleInfotronStateAfterFallingOneTile).
 //!
@@ -108,17 +108,17 @@ impl Game<'_> {
             if (tile & LevelTileType::SportRight as u8) == 0 || tile >= 0x20 {
                 continue;
             }
-            if tile == ZONK || tile == INFOTRON {
+            if tile == ZONK || tile == INFOTRON || tile == LevelTileType::Explosion as u8 {
                 moving.push((i, tile));
             }
-            // TODO: orange disks, snik snaks, terminals, electrons, bugs, explosions
+            // TODO: orange disks, snik snaks, terminals, electrons, bugs
         }
 
         for (position, tile) in moving {
-            if tile == ZONK {
-                self.update_zonk_tiles(position);
-            } else {
-                self.update_infotron_tiles(position);
+            match tile {
+                ZONK => self.update_zonk_tiles(position),
+                INFOTRON => self.update_infotron_tiles(position),
+                _ => self.update_explosion_tiles(position),
             }
         }
     }
