@@ -15,8 +15,6 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-use std::default;
-
 pub const VERSION_STRING: &str = "0.1";
 pub const GAME_NAME: &str = "RUSTAPLEX";
 

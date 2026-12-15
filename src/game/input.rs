@@ -11,7 +11,7 @@ pub struct Input {
 impl Input {
     pub fn new(keyboard: Rc<RefCell<Keys>>) -> Input {
         Input {
-            keyboard: keyboard,
+            keyboard,
             gamecontroller: GameController::default(),
         }
     }

@@ -86,7 +86,7 @@ impl Sounds<'_> {
         // https://github.com/Rust-SDL2/rust-sdl2/blob/master/examples/mixer-demo.rs
         // https://lib.rs/crates/sdl2_mixer
         Sounds {
-            sdl_context: sdl_context,
+            sdl_context,
             is_music_enabled: false,
             is_fx_enabled: false,
             g_current_sound_priority: 0,
@@ -159,7 +159,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_music_if_needed(&mut self) {
-        if self.is_music_enabled == false {
+        if !self.is_music_enabled {
             return;
         }
 
@@ -167,7 +167,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_explosion_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -182,7 +182,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_infotron_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -197,7 +197,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_push_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -212,7 +212,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_fall_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -227,7 +227,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_bug_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -242,7 +242,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_base_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -257,7 +257,7 @@ impl Sounds<'_> {
     }
 
     pub fn play_exit_sound(&mut self) {
-        if self.is_fx_enabled == false {
+        if !self.is_fx_enabled {
             return;
         }
 
@@ -269,7 +269,7 @@ impl Sounds<'_> {
     }
 
     fn set_sound_type(&mut self, music_type: SoundType, effects_type: SoundType) {
-        if self.g_is_audio_initialized == false {
+        if !self.g_is_audio_initialized {
             return;
         }
         self.destroy_music();
@@ -282,14 +282,14 @@ impl Sounds<'_> {
         self.load_sounds();
     }
 
-    fn play_sound_effect(&mut self, effects_type: SoundEffect) {}
+    fn play_sound_effect(&mut self, _effects_type: SoundEffect) {}
 
     fn play_music(&mut self) {}
 
     pub fn stop_music(&mut self) {}
 
     fn load_music(&mut self) {
-        if self.g_is_audio_initialized == false {
+        if !self.g_is_audio_initialized {
             return;
         }
 
@@ -304,7 +304,7 @@ impl Sounds<'_> {
 
         let filename = format!("{}/music-{}.xm", K_BASE_AUDIO_FOLDER, music_suffix);
 
-        let chunk: RWops<'static> = sdl2::rwops::RWops::from_file(filename, "r").unwrap();
+        let _chunk: RWops<'static> = sdl2::rwops::RWops::from_file(filename, "r").unwrap();
         //let chunk: Result<Music<'static>, String> = chunk.load_music();
         //self.g_music = chunk.ok();
     }
@@ -320,7 +320,7 @@ impl Sounds<'_> {
     }
 
     fn load_sounds(&mut self) {
-        if self.g_is_audio_initialized == false {
+        if !self.g_is_audio_initialized {
             return;
         }
 
@@ -344,7 +344,7 @@ impl Sounds<'_> {
     }
 
     fn destroy_sounds(&mut self) {
-        for i in 0..SOUND_EFFECT_COUNT {
+        for _i in 0..SOUND_EFFECT_COUNT {
             /*if (gSoundEffectChunks[i] != NULL)
             {
                 Mix_FreeChunk(gSoundEffectChunks[i]);

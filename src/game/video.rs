@@ -15,9 +15,9 @@
 * along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 use super::graphics::{G_BLACK_PALETTE, K_SCREEN_HEIGHT, K_SCREEN_WIDTH};
+use crate::game::K_FULL_SCREEN_FRAMEBUFFER_LENGTH;
 use crate::game::globals;
 use crate::game::graphics::ColorPalette;
-use crate::game::K_FULL_SCREEN_FRAMEBUFFER_LENGTH;
 use sdl2::pixels::{Palette, PixelFormatEnum};
 use sdl2::surface::Surface;
 use sdl2::video::{DisplayMode, FullscreenType};
@@ -109,7 +109,7 @@ impl Video<'_> {
 
         let texture_aspect_ratio;
         if self.g_scaling_mode == ScalingMode::ScalingModeAspectCorrect {
-            texture_aspect_ratio = 4 as f64 / 3 as f64;
+            texture_aspect_ratio = 4_f64 / 3_f64;
         } else {
             texture_aspect_ratio = TEXTURE_ASPECT_RATIO;
         }
@@ -222,7 +222,7 @@ impl Video<'_> {
     }
 
     pub fn set_color_palette(&mut self, palette: ColorPalette) {
-        self.g_color_palette = palette.clone();
+        self.g_color_palette = palette;
         let palette = Palette::with_colors(&palette).unwrap();
         self.g_screen_surface.set_palette(&palette).unwrap();
     }
