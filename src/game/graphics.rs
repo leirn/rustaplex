@@ -644,14 +644,23 @@ impl Graphics {
         }
     }
 
+    /// Port of limitFPS(): caps rendering at 70 FPS (the VGA refresh rate of the
+    /// original game). With the default game speed (10, time factor 1/70),
+    /// handleGameIterationFinished() barely waits, so this cap is what gives the
+    /// game its pace. `s_last_frame_time` is a `static` local in the C code: it
+    /// must keep its value between calls.
     fn limit_fps(&mut self) {
         const K_MAXIMUM_FPS: f32 = 70.0;
         const K_FRAME_DURATION: f32 = 1000.0 / K_MAXIMUM_FPS;
-        self.s_last_frame_time = 0;
+
+        if self.fast_mode != FastModeType::None {
+            return;
+        }
 
         if self.s_last_frame_time != 0 {
-            let duration = (self.get_time() - self.s_last_frame_time) as f32;
+            let duration = self.get_time().wrapping_sub(self.s_last_frame_time) as f32;
             if duration < K_FRAME_DURATION {
+                // Like waitTime(uint32_t) in C, the wait is truncated to whole milliseconds.
                 let sleep_duration =
                     std::time::Duration::from_millis((K_FRAME_DURATION - duration) as u64);
                 std::thread::sleep(sleep_duration);
