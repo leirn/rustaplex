@@ -15,8 +15,32 @@ It is distributed under the GNU General Public License, version 3 only. See [LIC
 The files in `resources/` come from the original Supaplex game, now distributed as freeware.
 They belong to their original authors and are not covered by the GPL.
 
-`SDL2.dll` and `SDL2_mixer.dll` are binaries of [SDL2](https://www.libsdl.org/) and
-[SDL2_mixer](https://github.com/libsdl-org/SDL_mixer), distributed under the zlib license.
+The Windows packages include binaries of [SDL2](https://www.libsdl.org/),
+[SDL2_mixer](https://github.com/libsdl-org/SDL_mixer) (zlib license) and
+[libxmp](https://github.com/libxmp/libxmp) (MIT license), with their licenses in `licenses/`.
+
+## Build
+
+On Linux, install SDL2 and SDL2_mixer (`libsdl2-dev libsdl2-mixer-dev` on Debian/Ubuntu),
+then `cargo run`.
+
+On Windows, SDL2 is not stored in this repository. Download the official development
+libraries once, from PowerShell:
+
+```
+./scripts/setup-sdl2-windows.ps1
+```
+
+The script checks the archive checksums, puts the import libraries in `sdl2/` (used by
+`build.rs`) and the DLLs (`SDL2.dll`, `SDL2_mixer.dll`, `libxmp.dll` for the music) next
+to `Cargo.toml`, where `cargo run` finds them. They are all ignored by git.
+
+## Releases
+
+Pushing a tag `v*` runs the `Release` workflow: it builds a Windows package (executable,
+DLLs, game resources and licenses) and a Linux package (executable and game resources,
+using the system `libsdl2-2.0-0` and `libsdl2-mixer-2.0-0`) and attaches them to a
+GitHub release.
 
 ## Known limitations
 
