@@ -16,7 +16,9 @@ log = "0.4"
 env_logger = "0.11"
 num-iter = "0.1"
 
+retro-render = { git = "https://github.com/leirn/retro-render", rev = "3fa1724a1a3eb889d3d15a40dfa75db44c2747a2" }
+
 [dependencies.sdl2]
 version = "0.39"
 default-features = false
-features = ["mixer"]
+features = ["mixer", "raw-window-handle"]

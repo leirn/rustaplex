@@ -66,7 +66,7 @@ use graphics::{Graphics, K_FULL_SCREEN_FRAMEBUFFER_LENGTH, K_MOVING_BITMAP_WIDTH
 use keyboard::{K_USER_INPUT_SPACE_AND_DIRECTION_OFFSET, Keys, UserInput};
 use mouse::{MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, Mouse};
 use sdl2::EventPump;
-use sdl2::event::Event;
+use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::Keycode;
 use sdl2::keyboard::Scancode;
 use sdl2::sys::SDL_EventType;
@@ -145,8 +145,8 @@ const K_DEFAULT_GAME_SPEED: u8 = 10;
 pub struct Game<'a> {
     files: Files,
     sounds: Sounds<'a>,
-    graphics: Graphics<'a>,
-    video: Rc<RefCell<Video<'a>>>,
+    graphics: Graphics,
+    video: Rc<RefCell<Video>>,
     events: EventPump,
     sdl_context: Rc<RefCell<sdl2::Sdl>>,
     g_random_generator_seed: u16,
@@ -421,6 +421,10 @@ impl Game<'_> {
             for event in self.events.poll_iter() {
                 match event {
                     Event::Quit { .. } => should_quit_the_game = true,
+                    Event::Window {
+                        win_event: WindowEvent::SizeChanged(..),
+                        ..
+                    } => self.video.borrow_mut().resize(),
                     /*Event::KeyUp {
                         keycode: Some(Keycode::F),
                         ..
@@ -2968,12 +2972,7 @@ impl Game<'_> {
         let left_button_pressed = mouse_state.left() as u8;
         let right_button_pressed = mouse_state.right() as u8;
 
-        let (window_width, window_height) = self.video.borrow_mut().get_window_size();
-
-        if window_width != 0 && window_height != 0 {
-            x = x * K_SCREEN_WIDTH as i32 / window_width as i32;
-            y = y * K_SCREEN_HEIGHT as i32 / window_height as i32;
-        }
+        (x, y) = self.video.borrow().window_to_screen(x, y);
 
         // Limit coordinates as in the original game
         x = utils::clamp(x, 16, 304);

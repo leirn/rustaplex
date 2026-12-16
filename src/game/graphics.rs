@@ -28,8 +28,8 @@ use std::io::Read;
 use std::path::Path;
 use std::rc::Rc;
 
-pub struct Graphics<'a> {
-    pub video: Rc<RefCell<Video<'a>>>,
+pub struct Graphics {
+    pub video: Rc<RefCell<Video>>,
     g_menu_bitmap_data: Box<[u8; K_FULL_SCREEN_BITMAP_LENGTH]>,
     g_back_bitmap_data: Box<[u8; K_FULL_SCREEN_BITMAP_LENGTH]>,
     g_controls_bitmap_data: Box<[u8; K_FULL_SCREEN_BITMAP_LENGTH]>,
@@ -60,11 +60,8 @@ pub struct Graphics<'a> {
     pub g_additional_scroll_offset_y: i32,
 }
 
-impl Graphics<'_> {
-    pub fn init(
-        video: Rc<RefCell<Video<'static>>>,
-        sdl_context: Rc<RefCell<sdl2::Sdl>>,
-    ) -> Graphics<'static> {
+impl Graphics {
+    pub fn init(video: Rc<RefCell<Video>>, sdl_context: Rc<RefCell<sdl2::Sdl>>) -> Graphics {
         let mut graphics = Graphics {
             video,
             g_menu_bitmap_data: Box::new([0; K_FULL_SCREEN_BITMAP_LENGTH]),
@@ -627,7 +624,6 @@ impl Graphics<'_> {
         //handleSystemEvents(); // Make sure the app stays responsive
 
         self.video.borrow_mut().render();
-        self.video.borrow_mut().present();
 
         if self.g_should_limit_fps {
             self.limit_fps();

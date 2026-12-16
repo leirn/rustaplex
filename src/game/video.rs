@@ -21,261 +21,152 @@ use super::graphics::{G_BLACK_PALETTE, K_SCREEN_HEIGHT, K_SCREEN_WIDTH};
 use crate::game::K_FULL_SCREEN_FRAMEBUFFER_LENGTH;
 use crate::game::globals;
 use crate::game::graphics::ColorPalette;
-use sdl2::pixels::{Palette, PixelFormatEnum};
-use sdl2::surface::Surface;
-use sdl2::video::{DisplayMode, FullscreenType};
+use log::error;
+use retro_render::{Frame, Palette, PixelAspect, Renderer, ScalingMode, compute_viewport};
+use sdl2::video::{FullscreenType, Window};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-#[derive(PartialEq, Clone, Copy)]
-enum ScalingMode {
-    ScalingModeAspectFit,
-    ScalingModeAspectFill,
-    ScalingModeIntegerFactor,
-    ScalingModeFullscreen,
-    ScalingModeAspectCorrect,
-    ScalingModeCount,
-}
+/// Initial window size, as a multiple of the game resolution
+const WINDOW_SCALE: u32 = 3;
 
-pub const TEXTURE_ASPECT_RATIO: f64 = K_SCREEN_WIDTH as f64 / K_SCREEN_HEIGHT as f64;
-
-pub struct Video<'a> {
-    g_renderer: sdl2::render::Canvas<sdl2::video::Window>,
-    g_scaling_mode: ScalingMode,
+/// Game screen: a 320x200 buffer of palette indices, displayed with retro-render (wgpu)
+pub struct Video {
+    // Field order matters: the renderer must be dropped before the window it draws into
+    renderer: Renderer<'static>,
+    window: Window,
+    /// One palette index (0-15) per pixel
+    pixels: Vec<u8>,
     g_color_palette: ColorPalette,
-    g_screen_surface: Surface<'a>,
+    palette: Palette,
 }
 
-impl Video<'_> {
-    pub fn init(sdl_context: Rc<RefCell<sdl2::Sdl>>) -> Video<'static> {
-        let _video_subsystem = sdl_context.borrow_mut().video().unwrap();
-        let display_mode = DisplayMode::new(
-            PixelFormatEnum::Index8,
-            K_SCREEN_WIDTH as i32,
-            K_SCREEN_HEIGHT as i32,
-            60,
-        );
-        let mut _window = _video_subsystem
+impl Video {
+    pub fn init(sdl_context: Rc<RefCell<sdl2::Sdl>>) -> Video {
+        let video_subsystem = sdl_context.borrow_mut().video().unwrap();
+        let window = video_subsystem
             .window(
                 globals::WINDOW_TITLE,
-                K_SCREEN_WIDTH as u32,
-                K_SCREEN_HEIGHT as u32,
+                WINDOW_SCALE * K_SCREEN_WIDTH as u32,
+                WINDOW_SCALE * K_SCREEN_HEIGHT as u32,
             )
-            .opengl() // this line DOES NOT enable opengl, but allows you to create/get an OpenGL context from your window.
+            .position_centered()
             .resizable()
             .build()
             .unwrap();
+        let (width, height) = window.drawable_size();
+        // SAFETY: the window is stored in the same struct and dropped after the renderer
+        let renderer = unsafe { Renderer::new_unchecked(&window, width, height) }
+            .expect("Cannot initialise the GPU renderer");
 
-        _window.set_display_mode(display_mode).unwrap(); // Tries to align palette format with everything
-
-        let mut _canvas = _window
-            .into_canvas()
-            .index(Video::find_sdl_gl_driver().unwrap())
-            .present_vsync()
-            .build()
-            .unwrap();
-
-        let surface = Surface::new(
-            K_SCREEN_WIDTH as u32,
-            K_SCREEN_HEIGHT as u32,
-            PixelFormatEnum::Index8,
-        )
-        .unwrap();
-
-        _canvas
-            .window_mut()
-            .set_size(
-                (3 * K_SCREEN_WIDTH).try_into().unwrap(),
-                (3 * K_SCREEN_HEIGHT).try_into().unwrap(),
-            )
-            .unwrap();
         Video {
-            //video_subsystem: _video_subsystem,
-            g_renderer: _canvas,
-            g_scaling_mode: ScalingMode::ScalingModeAspectFit,
+            renderer,
+            window,
+            pixels: vec![0; K_FULL_SCREEN_FRAMEBUFFER_LENGTH],
             g_color_palette: G_BLACK_PALETTE,
-            g_screen_surface: surface,
+            palette: to_render_palette(&G_BLACK_PALETTE),
         }
     }
 
-    pub fn update_window_viewport(&mut self) {
-        let (window_height, window_width) = self.g_renderer.window().size();
-
-        // If the scaling mode is fullscreen, use the window size
-        if self.g_scaling_mode == ScalingMode::ScalingModeFullscreen {
-            self.g_renderer.viewport().set_x(0);
-            self.g_renderer.viewport().set_y(0);
-            self.g_renderer.viewport().set_width(window_width);
-            self.g_renderer.viewport().set_height(window_height);
-            return;
-        }
-
-        let texture_aspect_ratio;
-        if self.g_scaling_mode == ScalingMode::ScalingModeAspectCorrect {
-            texture_aspect_ratio = 4_f64 / 3_f64;
-        } else {
-            texture_aspect_ratio = TEXTURE_ASPECT_RATIO;
-        }
-
-        let mut max_viewport_width = window_width;
-        let mut max_viewport_height = window_height;
-
-        // For "integer factor" scaling, pick the highest integer factor that fits into the window
-        if self.g_scaling_mode == ScalingMode::ScalingModeIntegerFactor {
-            max_viewport_width =
-                ((window_width as f64 / K_SCREEN_WIDTH as f64) * K_SCREEN_WIDTH as f64) as u32;
-            max_viewport_height =
-                ((window_height as f64 / K_SCREEN_HEIGHT as f64) * K_SCREEN_HEIGHT as f64) as u32;
-        }
-
-        // If the resulting viewport is too small, do proportional scaling according to the window size
-        if max_viewport_width == 0 {
-            max_viewport_width = window_width;
-        }
-        if max_viewport_height == 0 {
-            max_viewport_height = window_height;
-        }
-
-        let screen_aspect_ratio = window_width as f64 / window_height as f64;
-        let mut should_preserve_width = texture_aspect_ratio > screen_aspect_ratio;
-
-        // The only difference between aspect fill and fit is that fit will leave black bars
-        // and fill will crop the image.
-        // TODO : does not seem to work, always in fit mode without preserving ratio
-        if self.g_scaling_mode == ScalingMode::ScalingModeAspectFill {
-            should_preserve_width = !should_preserve_width;
-        }
-
-        if should_preserve_width {
-            self.g_renderer
-                .viewport()
-                .set_x((window_width as i32 - max_viewport_width as i32) >> 1);
-            self.g_renderer.viewport().set_width(max_viewport_width);
-            let viewport_width = self.g_renderer.viewport().width();
-            self.g_renderer
-                .viewport()
-                .set_height(viewport_width / texture_aspect_ratio as u32);
-            let viewport_height = self.g_renderer.viewport().height();
-            self.g_renderer
-                .viewport()
-                .set_y((window_height as i32 - viewport_height as i32) >> 1);
-        } else {
-            self.g_renderer
-                .viewport()
-                .set_y((window_height as i32 - max_viewport_height as i32) >> 1);
-            self.g_renderer.viewport().set_height(max_viewport_height);
-            let viewport_height = self.g_renderer.viewport().height();
-            self.g_renderer
-                .viewport()
-                .set_width(viewport_height * texture_aspect_ratio as u32);
-            let viewport_width = self.g_renderer.viewport().width();
-            self.g_renderer
-                .viewport()
-                .set_x((window_width as i32 - viewport_width as i32) >> 1);
-        }
-
-        self.g_renderer.present();
+    /// To call when the window is resized: uses its size in pixels (HiDPI screens)
+    pub fn resize(&mut self) {
+        let (width, height) = self.window.drawable_size();
+        self.renderer.resize(width, height);
     }
 
-    pub fn get_scaling_mode(&self) -> ScalingMode {
-        self.g_scaling_mode
-    }
-
+    /// Fit with black bars (default), integer factor, fill or stretch
+    #[allow(dead_code)]
     pub fn set_scaling_mode(&mut self, mode: ScalingMode) {
-        self.g_scaling_mode = mode;
-        self.update_window_viewport();
+        self.renderer.set_scaling_mode(mode);
     }
 
+    /// Display the 320x200 picture at 4:3, as on the CRT screens of the time
+    #[allow(dead_code)]
+    pub fn set_aspect_correction(&mut self, enabled: bool) {
+        self.renderer.set_pixel_aspect(if enabled {
+            PixelAspect::display_ratio(4.0, 3.0)
+        } else {
+            PixelAspect::Square
+        });
+    }
+
+    #[allow(dead_code)]
     pub fn toggle_fullscreen(&mut self) {
-        self.set_fullscreen_mode(!self.get_fullscreen_mode());
-    }
-
-    fn set_fullscreen_mode(&mut self, fullscreen: bool) {
-        let full_screen_type = match fullscreen {
-            true => FullscreenType::True,
-            false => FullscreenType::Desktop,
+        // Desktop fullscreen: the screen resolution is not changed
+        let fullscreen_type = match self.window.fullscreen_state() {
+            FullscreenType::Off => FullscreenType::Desktop,
+            _ => FullscreenType::Off,
         };
-        self.g_renderer
-            .window_mut()
-            .set_fullscreen(full_screen_type)
-            .unwrap();
-    }
-
-    fn get_fullscreen_mode(&self) -> bool {
-        let is_fullscreen = self.g_renderer.window().fullscreen_state();
-        is_fullscreen == FullscreenType::True
-    }
-
-    /// Find SDL GL Driver to initiate SDL window
-    fn find_sdl_gl_driver() -> Option<u32> {
-        for (index, item) in sdl2::render::drivers().enumerate() {
-            if item.name == "opengl" {
-                return Some(index as u32);
-            }
+        if let Err(err) = self.window.set_fullscreen(fullscreen_type) {
+            error!("Cannot change the fullscreen mode: {}", err);
         }
-        None
+        self.resize();
     }
 
     pub fn set_pixel(&mut self, address: usize, color: u8) {
-        self.g_screen_surface.without_lock_mut().unwrap()[address] = color;
+        self.pixels[address] = color;
     }
 
     pub fn get_pixel(&mut self, address: usize) -> u8 {
-        self.g_screen_surface.without_lock_mut().unwrap()[address]
+        self.pixels[address]
     }
 
     pub fn set_color_palette(&mut self, palette: ColorPalette) {
         self.g_color_palette = palette;
-        let palette = Palette::with_colors(&palette).unwrap();
-        self.g_screen_surface.set_palette(&palette).unwrap();
+        self.palette = to_render_palette(&palette);
     }
 
+    /// Display the current picture (waits for VSync)
     pub fn render(&mut self) {
-        //self.g_screen_surface
-        //    .blit(None, &mut self.g_texture_surface.borrow_mut(), None);
-        //SDL_BlitSurface(gScreenSurface, NULL, gTextureSurface, NULL);
-
-        /*self.g_texture.update(
-            None,
-            self.g_texture_surface.without_lock().unwrap(),
-            self.g_texture_surface.pitch() as usize,
-        );*/
-        //SDL_UpdateTexture(gTexture, NULL, gTextureSurface->pixels, gTextureSurface->pitch);
-
-        self.g_renderer.clear();
-        //SDL_RenderClear(gRenderer);
-        let creator = self.g_renderer.texture_creator();
-        let texture = self.g_screen_surface.as_texture(&creator).unwrap();
-
-        self.g_renderer
-            .copy(&texture, None, self.g_renderer.viewport())
-            .unwrap();
-        //SDL_RenderCopy(gRenderer, gTexture, NULL, &gWindowViewport);
-    }
-
-    pub fn present(&mut self) {
-        self.g_renderer.present();
+        let frame = Frame::new(
+            K_SCREEN_WIDTH as u32,
+            K_SCREEN_HEIGHT as u32,
+            &self.pixels,
+            &self.palette,
+        )
+        .expect("The game screen has a fixed size");
+        if let Err(err) = self.renderer.render(&frame) {
+            error!("Cannot display the picture: {}", err);
+        }
     }
 
     pub fn get_screen_pixels(&self) -> [u8; K_FULL_SCREEN_FRAMEBUFFER_LENGTH] {
-        let l = self.g_screen_surface.without_lock().unwrap();
-
-        let mut value = [0_u8; K_FULL_SCREEN_FRAMEBUFFER_LENGTH];
-        for i in 0..K_FULL_SCREEN_FRAMEBUFFER_LENGTH {
-            // Optimisation possible ?
-            value[i] = l[i];
-        }
-        value
+        self.pixels
+            .as_slice()
+            .try_into()
+            .expect("The game screen has a fixed size")
     }
 
     pub fn set_screen_pixels(&mut self, pixels: [u8; K_FULL_SCREEN_FRAMEBUFFER_LENGTH]) {
-        for i in 0..K_FULL_SCREEN_FRAMEBUFFER_LENGTH {
-            // Optimisation possible ?
-            self.set_pixel(i, pixels[i]);
-        }
+        self.pixels.copy_from_slice(&pixels);
     }
 
-    pub fn get_window_size(&self) -> (u32, u32) {
-        self.g_renderer.window().size()
+    /// Convert a position in the window (e.g. the mouse) into game screen coordinates,
+    /// taking the black bars and the scaling mode into account
+    pub fn window_to_screen(&self, x: i32, y: i32) -> (i32, i32) {
+        let (window_width, window_height) = self.window.size();
+        let settings = self.renderer.settings();
+        let viewport = compute_viewport(
+            window_width,
+            window_height,
+            K_SCREEN_WIDTH as u32,
+            K_SCREEN_HEIGHT as u32,
+            settings.scaling_mode,
+            settings.pixel_aspect,
+        );
+        if viewport.width <= 0.0 || viewport.height <= 0.0 {
+            return (x, y);
+        }
+        let screen_x = (x as f32 - viewport.x) * K_SCREEN_WIDTH as f32 / viewport.width;
+        let screen_y = (y as f32 - viewport.y) * K_SCREEN_HEIGHT as f32 / viewport.height;
+        (screen_x.floor() as i32, screen_y.floor() as i32)
     }
+}
+
+fn to_render_palette(palette: &ColorPalette) -> Palette {
+    let colors: Vec<[u8; 3]> = palette
+        .iter()
+        .map(|color| [color.r, color.g, color.b])
+        .collect();
+    Palette::new(&colors).expect("The game palette has 16 colors")
 }
