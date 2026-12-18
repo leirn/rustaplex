@@ -932,7 +932,8 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "retro-render"
 version = "0.1.1"
-source = "git+https://github.com/leirn/retro-render?rev=3fa1724a1a3eb889d3d15a40dfa75db44c2747a2#3fa1724a1a3eb889d3d15a40dfa75db44c2747a2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13c0472ee68dce6b3df45375c51adb6dd43821e50bc6e163e8ccf9bcfa3e0960"
 dependencies = [
  "pollster",
  "raw-window-handle",
