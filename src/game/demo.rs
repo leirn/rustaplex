@@ -42,7 +42,7 @@ pub struct DemoManager {
 
     pub g_demos: Box<Demos>,
 
-    g_current_demo_level_name: String,
+    pub g_current_demo_level_name: String,
 
     recording_demo_message: String,
     pub g_demo_recording_just_started: bool,
@@ -194,8 +194,10 @@ impl DemoManager {
                     let Some(level_data) = data.get(..K_LEVEL_DATA_LENGTH) else {
                         return i as u8;
                     };
-                    let level = Level::from_raw(1, level_data.try_into().unwrap());
+                    let raw: [u8; K_LEVEL_DATA_LENGTH] = level_data.try_into().unwrap();
+                    let level = Level::from_raw(1, raw);
                     self.g_demos.level[i] = level.clone();
+                    self.g_demos.level_raw[i] = raw;
                     self.g_demo_random_seeds[i] = level.random_seed;
                     demo = &data[K_LEVEL_DATA_LENGTH..];
                 }
@@ -278,6 +280,8 @@ pub struct Demos {
     pub demo_first_indices: [u16; K_NUMBER_OF_DEMOS + 1], // index of the last byte of all demos (starting at demo-segment:0000). there are 11 words because the end of this "list" is marked with 0xFFFF
     pub demo_data: [u8; 1 + K_MAX_DEMO_INPUT_STEPS + 1], // to fit at least one huge demo with 1 byte for level number, then all the possible steps, then 0xFF
     pub level: Box<[Level; K_NUMBER_OF_DEMOS]>,
+    /// The same levels as read from the demo files
+    pub level_raw: Box<[[u8; K_LEVEL_DATA_LENGTH]; K_NUMBER_OF_DEMOS]>,
 }
 
 impl Demos {
@@ -286,6 +290,7 @@ impl Demos {
             demo_first_indices: [0xff; K_NUMBER_OF_DEMOS + 1],
             demo_data: [(); 1 + K_MAX_DEMO_INPUT_STEPS + 1].map(|_| 0),
             level: Box::new([(); K_NUMBER_OF_DEMOS].map(|_| Level::new())),
+            level_raw: Box::new([[0; K_LEVEL_DATA_LENGTH]; K_NUMBER_OF_DEMOS]),
         }
     }
 }
