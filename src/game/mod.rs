@@ -3621,7 +3621,10 @@ impl Game<'_> {
             // A demo replays with the random numbers it was recorded with
             self.g_random_generator_seed = level.random_seed;
             let prefix = if original_demo { "BIN" } else { ".SP" };
-            self.demo_manager.g_current_demo_level_name = format!("{} {}", prefix, level.name);
+            // Level::name starts with the level number: the panel shows
+            // the prefix instead
+            let title = level.name.get(4..).unwrap_or("");
+            self.demo_manager.g_current_demo_level_name = format!("{} {}", prefix, title);
             if original_demo {
                 self.demo_manager.g_selected_original_demo_level_number |= 0xff00;
                 let index = self.demo_manager.g_selected_original_demo_index as usize;
