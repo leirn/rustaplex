@@ -674,6 +674,13 @@ impl Game<'_> {
     fn play_demo(&mut self, demo_index: u16) {
         self.demo_manager.read_demo_files();
 
+        if !DEMO_PLAYBACK_PORTED {
+            // The demo files load, but replaying their inputs is not ported
+            // yet: the level would run as a normal game of the current player
+            log::warn!("Demo playback is not available yet (demo {})", demo_index);
+            return;
+        }
+
         self.g_random_generator_seed = self.demo_manager.g_demo_random_seeds[demo_index as usize];
         self.states.g_should_leave_main_menu = true;
         self.states.g_is_playing_demo = true;
@@ -682,8 +689,11 @@ impl Game<'_> {
             self.demo_manager.g_demos.demo_first_indices[demo_index as usize];
 
         if demo_first_index == 0xffff {
+            // Demo file missing or unreadable: stay in the menu
             self.states.g_should_leave_main_menu = false;
             self.states.g_is_playing_demo = false;
+            log::warn!("Demo {} is not available", demo_index);
+            return;
         }
 
         self.demo_manager.g_selected_original_demo_level_number = 0;
@@ -2379,6 +2389,13 @@ impl Game<'_> {
             }
             idx += 1;
             number_of_demos += 1;
+        }
+
+        if number_of_demos == 0 || !DEMO_PLAYBACK_PORTED {
+            // No demo files, or no playback yet: stay in the menu
+            self.states.g_should_leave_main_menu = false;
+            self.states.g_is_playing_demo = false;
+            return;
         }
 
         // This picks a random demo
@@ -4305,3 +4322,8 @@ impl Game<'_> {
         self.graphics.g_scroll_offset_y = scroll_y;
     }
 }
+
+/// Replaying demo inputs (open-supaplex simulateDemoInput and the demo paths
+/// of runLevel, readLevels...) is not ported yet. Until then, demos are not
+/// started, rather than running their level as a normal game.
+const DEMO_PLAYBACK_PORTED: bool = false;

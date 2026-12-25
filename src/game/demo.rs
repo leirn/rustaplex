@@ -22,9 +22,6 @@ pub const K_NUMBER_OF_DEMOS: usize = 10;
 
 use crate::game::globals::*;
 use crate::game::level::Level;
-use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
 
 use crate::game::UserInput;
 
@@ -131,12 +128,26 @@ impl DemoManager {
         }
     }
 
-    pub fn get_level_number_from_original_demo_file(
-        &self,
-        _file: File,
-        _file_length: u64,
-    ) -> usize {
-        0
+    /// Level number of a demo recorded with the original game (before the
+    /// speed fix mods): those files hold no level, only its number. They are
+    /// recognised by their size and their first 4 bytes. Returns 0 for other
+    /// files.
+    pub fn get_level_number_from_original_demo_file(&self, data: &[u8]) -> usize {
+        let Some(index) = self
+            .k_original_demo_file_sizes
+            .iter()
+            .position(|&size| size as usize == data.len())
+        else {
+            return 0;
+        };
+        let reference = self.k_original_demo_first_file_chunks[index];
+        if data.len() < 4
+            || data[0] != reference.level_number
+            || data[1..4] != reference.first_user_inputs
+        {
+            return 0;
+        }
+        reference.level_number as usize
     }
 
     pub fn prepare_demo_recording_filename(&mut self) {
@@ -155,94 +166,68 @@ impl DemoManager {
 
         for i in 0..K_NUMBER_OF_DEMOS {
             self.g_selected_original_demo_level_number = 0;
-            let filename = self.g_demo0_bin_filename.clone();
-            let mut filename = filename.as_str();
-
-            if self.g_is_sp_demo_available_to_run == 1 {
-                filename = self.demo_file_name.as_str();
+            let filename = if self.g_is_sp_demo_available_to_run == 1 {
+                self.demo_file_name.clone()
             } else {
+                // "DEMO0.BIN" with the right number, in the resources folder
                 let value = (b'0' + i as u8) as char;
                 self.g_demo0_bin_filename
                     .replace_range(4..5, String::from(value).as_str());
-            }
+                format!("{}/{}", RESSOURCES_PATH, self.g_demo0_bin_filename)
+            };
 
-            let file_path = Path::new(filename);
-            match file_path
-                .try_exists()
-                .unwrap_or_else(|_| panic!("Can't check existence of file {}", filename))
-            {
-                true => (),
-                false => return i as u8,
-            }
-            let mut file = File::open(file_path)
-                .unwrap_or_else(|_| panic!("Error while opening {}", filename));
+            let Ok(data) = std::fs::read(&filename) else {
+                return i as u8;
+            };
+            let mut demo = data.as_slice();
 
             if self.g_is_sp_demo_available_to_run == 1 {
                 // Select demo from command line not implemented
-                //if (gSelectedOriginalDemoFromCommandLineLevelNumber == 0)
-                //        {
-                file.seek(SeekFrom::Start(K_LEVEL_DATA_LENGTH as u64))
-                    .unwrap();
-                //fseek(file, K_LEVEL_DATA_LENGTH, SEEK_SET);
-                // }
+                demo = demo.get(K_LEVEL_DATA_LENGTH..).unwrap_or(&[]);
             } else {
-                file.seek(SeekFrom::End(0)).unwrap();
-                let file_size = file.stream_position().unwrap();
-                if file_size < K_LEVEL_DATA_LENGTH as u64 {
-                    // TODO : issue to solve : self.g_selected_original_demo_level_number = self.get_level_number_from_original_demo_file(file, file_size);
+                // Demos of the original game only hold the level number
+                if data.len() < K_LEVEL_DATA_LENGTH {
+                    self.g_selected_original_demo_level_number =
+                        self.get_level_number_from_original_demo_file(&data);
                 }
-                file.seek(SeekFrom::Start(0)).unwrap();
-
                 if self.g_selected_original_demo_level_number == 0 {
-                    let mut level_buffer = [0_u8; K_LEVEL_DATA_LENGTH];
-                    let bytes = file.read(&mut level_buffer).unwrap();
-
-                    if bytes < K_LEVEL_DATA_LENGTH {
+                    let Some(level_data) = data.get(..K_LEVEL_DATA_LENGTH) else {
                         return i as u8;
-                    }
-                    let level = Level::from_raw(1, level_buffer);
+                    };
+                    let level = Level::from_raw(1, level_data.try_into().unwrap());
                     self.g_demos.level[i] = level.clone();
                     self.g_demo_random_seeds[i] = level.random_seed;
+                    demo = &data[K_LEVEL_DATA_LENGTH..];
                 }
             }
-            let mut max_number_of_bytes_to_read = K_MAX_DEMO_INPUT_STEPS as u16 + 1;
-            max_number_of_bytes_to_read -= self.g_demo_current_input_index;
-            if max_number_of_bytes_to_read > K_MAX_DEMO_INPUT_STEPS as u16 + 1 {
-                max_number_of_bytes_to_read = 0;
+
+            // Level number and input steps, as much as fits
+            let start = self.g_demo_current_input_index as usize;
+            let room = (K_MAX_DEMO_INPUT_STEPS + 1).saturating_sub(start);
+            let number_of_demo_bytes_read = demo.len().min(room);
+            if room > 0 && number_of_demo_bytes_read == 0 {
+                return i as u8;
             }
+            self.g_demos.demo_data[start..start + number_of_demo_bytes_read]
+                .copy_from_slice(&demo[..number_of_demo_bytes_read]);
+            let mut number_of_demo_bytes_read = number_of_demo_bytes_read;
 
-            let mut number_of_demo_bytes_read = 0;
-
-            if max_number_of_bytes_to_read == 0 {
-                number_of_demo_bytes_read = 0;
-            } else {
-                let mut data_buffer: Vec<u8> = vec![0; max_number_of_bytes_to_read as usize];
-                number_of_demo_bytes_read = file.read(&mut data_buffer).unwrap();
-
-                self.g_demos.demo_data[(self.g_demo_current_input_index as usize)..]
-                    .copy_from_slice(data_buffer.as_slice());
-
-                if number_of_demo_bytes_read == 0 {
-                    return i as u8;
-                }
-            }
-            self.g_demos.demo_data[self.g_demo_current_input_index as usize] &= 0x7f; // this removes the MSB from the levelNumber that was added in the speed fix mods
+            self.g_demos.demo_data[start] &= 0x7f; // this removes the MSB from the levelNumber that was added in the speed fix mods
             let is_zero = self.g_selected_original_demo_level_number == 0;
             self.g_selected_original_demo_level_number = 0;
             if is_zero {
-                self.g_demos.demo_data[self.g_demo_current_input_index as usize] |= 0x80;
+                self.g_demos.demo_data[start] |= 0x80;
                 // This sets the MSB?? maybe the "interpreter" later needs it
             }
 
-            let demo_last_byte_index =
-                self.g_demo_current_input_index as usize + number_of_demo_bytes_read - 1;
-            if (demo_last_byte_index == 0xffff // this would mean bx was 0. is this possible?
-                || number_of_demo_bytes_read <= 1 // this means the demo is empty (only has levelNumber or nothing)
+            // Make sure the demo ends with 0xFF
+            let demo_last_byte_index = (start + number_of_demo_bytes_read).wrapping_sub(1);
+            if (number_of_demo_bytes_read <= 1
                 || self.g_demos.demo_data[demo_last_byte_index] != 0xff)
-                && demo_last_byte_index < K_BASE_DEMO_SIZE
+                && demo_last_byte_index < K_MAX_BASE_DEMO_SIZE - 1
             {
                 number_of_demo_bytes_read += 1;
-                self.g_demos.demo_data[demo_last_byte_index + 1] = 0xff;
+                self.g_demos.demo_data[demo_last_byte_index.wrapping_add(1)] = 0xff;
             }
 
             self.g_demos.demo_first_indices[i] = self.g_demo_current_input_index;
@@ -275,8 +260,6 @@ struct BaseDemo {
     pub level_number: u8,
     pub input_steps: [u8; K_MAX_DEMO_INPUT_STEPS + 1], // of UserInput, finishes with 0xFF
 }
-
-const K_BASE_DEMO_SIZE: usize = 4;
 
 const K_MAX_DEMO_SIGNATURE_LENGTH: usize = 511;
 const K_MAX_DEMO_SIGNATURE_SIZE: usize = K_MAX_DEMO_SIGNATURE_LENGTH + 1;
