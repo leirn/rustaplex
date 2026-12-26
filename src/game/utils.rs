@@ -23,9 +23,10 @@ pub fn swap16(value: u16) -> u16 {
     value.swap_bytes()
 }
 
+/// Port of convert16LE (SDL_SwapLE16): the value as stored little-endian,
+/// so unchanged on little-endian machines.
 pub fn convert_16le(value: u16) -> u16 {
-    // SDL_SwapLE16(value) not found in crate interface
-    value.swap_bytes()
+    value.to_le()
 }
 
 pub fn clamp<T: Ord>(v: T, a: T, b: T) -> T {

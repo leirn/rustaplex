@@ -996,7 +996,7 @@ impl Game<'_> {
         if let Some(port) = port {
             self.states.g_is_gravity_enabled = port.gravity;
             self.states.g_are_zonks_frozen = port.freeze_zonks;
-            self.states.g_are_enemies_frozen = port.freeze_enemies != 0;
+            self.states.g_are_enemies_frozen = port.freeze_enemies;
         }
     }
 

@@ -117,7 +117,8 @@ impl Game<'_> {
     }
 
     fn update_enemy_tiles(&mut self, position: usize, enemy: Enemy) {
-        if self.states.g_are_enemies_frozen {
+        // Only 1 freezes them: special ports can hold other values
+        if self.states.g_are_enemies_frozen == 1 {
             return;
         }
         if self.tile_at(position) != enemy.tile() {
