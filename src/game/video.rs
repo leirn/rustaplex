@@ -33,7 +33,8 @@ const WINDOW_SCALE: u32 = 3;
 /// Game screen: a 320x200 buffer of palette indices, displayed with retro-render (wgpu)
 pub struct Video {
     // Field order matters: the renderer must be dropped before the window it draws into
-    renderer: Renderer<'static>,
+    /// None when running headless (ultra-quick demo test)
+    renderer: Option<Renderer<'static>>,
     window: Window,
     /// One palette index (0-15) per pixel
     pixels: Vec<u8>,
@@ -42,7 +43,9 @@ pub struct Video {
 }
 
 impl Video {
-    pub fn init(sdl_context: Rc<RefCell<sdl2::Sdl>>) -> Video {
+    /// Creates the window and its GPU renderer; `headless` skips the renderer,
+    /// for demo tests without a display or a GPU.
+    pub fn init(sdl_context: Rc<RefCell<sdl2::Sdl>>, headless: bool) -> Video {
         let video_subsystem = sdl_context.borrow_mut().video().unwrap();
         let window = video_subsystem
             .window(
@@ -56,8 +59,10 @@ impl Video {
             .unwrap();
         let (width, height) = window.drawable_size();
         // SAFETY: the window is stored in the same struct and dropped after the renderer
-        let renderer = unsafe { Renderer::new_unchecked(&window, width, height) }
-            .expect("Cannot initialise the GPU renderer");
+        let renderer = (!headless).then(|| {
+            unsafe { Renderer::new_unchecked(&window, width, height) }
+                .expect("Cannot initialise the GPU renderer")
+        });
 
         Video {
             renderer,
@@ -71,23 +76,29 @@ impl Video {
     /// To call when the window is resized: uses its size in pixels (HiDPI screens)
     pub fn resize(&mut self) {
         let (width, height) = self.window.drawable_size();
-        self.renderer.resize(width, height);
+        if let Some(renderer) = &mut self.renderer {
+            renderer.resize(width, height);
+        }
     }
 
     /// Fit with black bars (default), integer factor, fill or stretch
     #[allow(dead_code)]
     pub fn set_scaling_mode(&mut self, mode: ScalingMode) {
-        self.renderer.set_scaling_mode(mode);
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_scaling_mode(mode);
+        }
     }
 
     /// Display the 320x200 picture at 4:3, as on the CRT screens of the time
     #[allow(dead_code)]
     pub fn set_aspect_correction(&mut self, enabled: bool) {
-        self.renderer.set_pixel_aspect(if enabled {
-            PixelAspect::display_ratio(4.0, 3.0)
-        } else {
-            PixelAspect::Square
-        });
+        if let Some(renderer) = &mut self.renderer {
+            renderer.set_pixel_aspect(if enabled {
+                PixelAspect::display_ratio(4.0, 3.0)
+            } else {
+                PixelAspect::Square
+            });
+        }
     }
 
     #[allow(dead_code)]
@@ -118,6 +129,9 @@ impl Video {
 
     /// Display the current picture (waits for VSync)
     pub fn render(&mut self) {
+        let Some(renderer) = &mut self.renderer else {
+            return;
+        };
         let frame = Frame::new(
             K_SCREEN_WIDTH as u32,
             K_SCREEN_HEIGHT as u32,
@@ -125,7 +139,7 @@ impl Video {
             &self.palette,
         )
         .expect("The game screen has a fixed size");
-        if let Err(err) = self.renderer.render(&frame) {
+        if let Err(err) = renderer.render(&frame) {
             error!("Cannot display the picture: {}", err);
         }
     }
@@ -145,7 +159,11 @@ impl Video {
     /// taking the black bars and the scaling mode into account
     pub fn window_to_screen(&self, x: i32, y: i32) -> (i32, i32) {
         let (window_width, window_height) = self.window.size();
-        let settings = self.renderer.settings();
+        let settings = self
+            .renderer
+            .as_ref()
+            .map(|r| r.settings())
+            .unwrap_or_default();
         let viewport = compute_viewport(
             window_width,
             window_height,

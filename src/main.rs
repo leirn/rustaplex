@@ -21,6 +21,7 @@
 mod game;
 use clap::{Parser, ValueEnum};
 use game::Game;
+use game::globals::FastModeType;
 use log::{LevelFilter, info};
 use std::thread;
 
@@ -53,14 +54,26 @@ struct Args {
     /// Log level (overrides RUST_LOG when given)
     #[arg(short, long, value_enum)]
     loglevel: Option<LogLevel>,
+
+    /// Plays an SP demo file headless and as fast as possible, prints
+    /// "Demo successful" or "Demo failed" and exits (0 on success, 1
+    /// otherwise), like open-supaplex -u
+    #[arg(short, long, value_name = "FILE")]
+    ultra_quick_demo: Option<String>,
     // TODO : add custom level file
 }
 
 fn main() {
     let args = Args::parse();
 
+    // Demo tests only report their result, unless asked otherwise
+    let default_level = if args.ultra_quick_demo.is_some() {
+        "warn"
+    } else {
+        "debug"
+    };
     let mut logger =
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("debug"));
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_level));
     if let Some(level) = args.loglevel {
         logger.filter_level(level.into());
     }
@@ -71,8 +84,32 @@ fn main() {
     // The original game relies on large stack-allocated buffers.
     let child = thread::Builder::new()
         .stack_size(32 * 1024 * 1024)
-        .spawn(move || Game::new().start())
+        .spawn(move || match args.ultra_quick_demo {
+            None => {
+                Game::new(FastModeType::None).start();
+                0
+            }
+            Some(demo) => run_demo_test(&demo),
+        })
         .expect("failed to spawn game thread");
 
-    child.join().expect("game thread panicked");
+    let code = child.join().expect("game thread panicked");
+    std::process::exit(code);
+}
+
+/// Plays `demo` headless; the exit code says whether it succeeded.
+fn run_demo_test(demo: &str) -> i32 {
+    let mut game = Game::new(FastModeType::Ultra);
+    if let Err(message) = game.set_demo_file(demo) {
+        println!("\"@\"-ERROR: {}", message);
+        return 1;
+    }
+    game.start();
+    if game.demo_result() {
+        println!("Demo successful: {}", demo);
+        0
+    } else {
+        println!("Demo failed:     {}", demo);
+        1
+    }
 }

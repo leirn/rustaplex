@@ -57,6 +57,26 @@ pub struct DemoManager {
     pub word_5A33C: u16,
 }
 impl DemoManager {
+    /// Port of handlePlayDemoFile(): prepares a demo file in the SP format
+    /// (level, then inputs) given on the command line. Demo files of the
+    /// original game (inputs only) are refused here: their level is in
+    /// LEVELS.DAT, play them from the menu.
+    pub fn handle_play_demo_file(&mut self, filename: &str) -> Result<(), String> {
+        let length = std::fs::metadata(filename)
+            .map_err(|err| format!("Bad or missing file {}. {}", filename, err))?
+            .len() as usize;
+        if length > K_MAX_BASE_DEMO_SIZE + K_MAX_DEMO_SIGNATURE_SIZE + K_LEVEL_DATA_LENGTH {
+            return Err(format!("File >> Demo: {}", filename));
+        }
+        if length <= K_LEVEL_DATA_LENGTH {
+            return Err(format!("File < Level: {}", filename));
+        }
+        self.demo_file_name = filename.to_string();
+        self.file_is_demo = true;
+        self.g_is_sp_demo_available_to_run = 2;
+        Ok(())
+    }
+
     pub fn new() -> DemoManager {
         DemoManager {
             g_levels_dat_filename: String::from("LEVELS.DAT"),
@@ -182,8 +202,17 @@ impl DemoManager {
             let mut demo = data.as_slice();
 
             if self.g_is_sp_demo_available_to_run == 1 {
-                // Select demo from command line not implemented
-                demo = demo.get(K_LEVEL_DATA_LENGTH..).unwrap_or(&[]);
+                // Demo file given on the command line: its own level, then
+                // the inputs
+                let Some(level_data) = data.get(..K_LEVEL_DATA_LENGTH) else {
+                    return i as u8;
+                };
+                let raw: [u8; K_LEVEL_DATA_LENGTH] = level_data.try_into().unwrap();
+                let level = Level::from_raw(1, raw);
+                self.g_demo_random_seeds[i] = level.random_seed;
+                self.g_demos.level[i] = level;
+                self.g_demos.level_raw[i] = raw;
+                demo = &data[K_LEVEL_DATA_LENGTH..];
             } else {
                 // Demos of the original game only hold the level number
                 if data.len() < K_LEVEL_DATA_LENGTH {
@@ -234,6 +263,11 @@ impl DemoManager {
 
             self.g_demos.demo_first_indices[i] = self.g_demo_current_input_index;
             self.g_demo_current_input_index += number_of_demo_bytes_read as u16;
+
+            if self.g_is_sp_demo_available_to_run == 1 {
+                // Only the demo given on the command line
+                return 1;
+            }
         }
 
         K_NUMBER_OF_DEMOS as u8

@@ -42,6 +42,22 @@ DLLs, game resources and licenses) and a Linux package (executable and game reso
 using the system `libsdl2-2.0-0` and `libsdl2-mixer-2.0-0`) and attaches them to a
 GitHub release.
 
+## Demo tests
+
+`rustaplex -u <file.sp>` plays a demo in the SP format headless and as fast as
+possible, prints `Demo successful` or `Demo failed` and exits with 0 or 1, like
+`open-supaplex -u`. `scripts/run-demo-tests.py` replays the ~6900 demos of the
+open-supaplex test suite with it; CI runs it on every pull request:
+
+```sh
+git clone --depth 1 https://github.com/sergiou87/open-supaplex /tmp/open-supaplex
+cargo build --release
+python3 scripts/run-demo-tests.py target/release/rustaplex /tmp/open-supaplex/tests
+```
+
+The demos the port does not replay like open-supaplex yet are listed in
+`scripts/demo-known-failures.txt`: each one points at a difference to fix.
+
 ## Known limitations
 
 The development is currently ongoing and the game is not playable yet.
