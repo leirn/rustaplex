@@ -29,11 +29,19 @@ pub struct Input {
 }
 
 impl Input {
-    pub fn new(keyboard: Rc<RefCell<Keys>>) -> Input {
+    pub fn new(
+        keyboard: Rc<RefCell<Keys>>,
+        controllers: Option<sdl2::GameControllerSubsystem>,
+    ) -> Input {
         Input {
             keyboard,
-            gamecontroller: GameController::default(),
+            gamecontroller: GameController::new(controllers),
         }
+    }
+
+    /// Menu cursor movement and clicks from the controller
+    pub fn emulate_mouse(&mut self) -> (f32, f32, bool, bool) {
+        self.gamecontroller.emulate_mouse()
     }
 
     pub fn is_up_button_pressed(&mut self) -> bool {
@@ -79,15 +87,7 @@ impl Input {
 
     /// Port of isAnyGameControllerButtonPressed()
     pub fn is_any_controller_button_pressed(&mut self) -> bool {
-        let c = &mut self.gamecontroller;
-        c.get_game_controller_button_a()
-            || c.get_game_controller_button_b()
-            || c.get_game_controller_button_x()
-            || c.get_game_controller_button_y()
-            || c.get_game_controller_button_back()
-            || c.get_game_controller_button_start()
-            || c.get_game_controller_button_left_shoulder()
-            || c.get_game_controller_button_right_shoulder()
+        self.gamecontroller.is_any_game_controller_button_pressed()
     }
 
     /// The controller's cancel button alone (getGameControllerCancelButton)

@@ -3,7 +3,9 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Rust](https://github.com/leirn/rustaplex/actions/workflows/rust.yml/badge.svg)](https://github.com/leirn/rustaplex/actions/workflows/rust.yml)
 
-This project aims at creating a Rust port of Supaplex.
+A Rust port of Supaplex. The game is playable: levels, music and sound
+effects, saved games, demos (playing and recording), the options and
+advanced menus, keyboard, mouse and game controllers.
 
 It is a port to Rust of [OpenSupaplex](https://github.com/sergiou87/open-supaplex) by Sergio Padrino, itself a reimplementation in C of the original game. Most of the game logic is translated from OpenSupaplex.
 
@@ -64,6 +66,23 @@ panel), Alt+ScrollLock disables it. In debug mode:
 
 Ctrl+F12 during a demo lets the player take over.
 
+## Game controller
+
+The first controller plugged in is used (another one is picked up when it is
+unplugged). Buttons go by their position on the pad, as in OpenSupaplex; on a
+PlayStation pad:
+
+| Button | In a level | In the menus |
+|---|---|---|
+| Stick / D-pad | move Murphy | move the cursor |
+| Square | action (like Space) | |
+| Cross | | click / confirm |
+| Circle | show the red disks left | right click / cancel |
+| Triangle | show or hide the panel | |
+| Options | advanced options menu | start the level |
+| Share | leave the level | advanced options menu |
+| L1 / R1 | | previous / next level set |
+
 ## Saving a game
 
 In a level, Ctrl+W saves the game state to `resources/SAVEGAME.SAV` and Ctrl+L
@@ -101,7 +120,6 @@ the run; one that cannot be fixed right away can be listed in
 
 ## Known limitations
 
-The development is currently ongoing and the game is not playable yet.
-Nevertheless, some limitation will remain for version 1:
-
-- Rustaplex 0.1 will only support real keyboard and will not support touch screen, unlike open-supaplex. This feature may be added in a later version. We are currently focusing of having a functional game.
+- No touch screen support, unlike OpenSupaplex.
+- The display filters of retro-render (scanlines, CRT, xBR...) are not
+  offered yet.

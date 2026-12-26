@@ -73,7 +73,6 @@ use mouse::{MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, Mouse};
 use sdl2::EventPump;
 use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::Keycode;
-use sdl2::keyboard::Scancode;
 use sdl2::sys::SDL_EventType;
 use sounds::Sounds;
 use std::cell::RefCell;
@@ -245,7 +244,17 @@ impl Game<'_> {
         let events = sdl_context.borrow_mut().event_pump().unwrap();
 
         let keyboard = Rc::new(RefCell::new(Keys::default()));
-        let input = Input::new(keyboard.clone());
+        // Controllers are of no use to demo tests
+        let controllers = if headless {
+            None
+        } else {
+            sdl_context
+                .borrow()
+                .game_controller()
+                .map_err(|e| log::warn!("No game controller support: {}", e))
+                .ok()
+        };
+        let input = Input::new(keyboard.clone(), controllers);
 
         let mut game = Game {
             files: Files::new(),
@@ -1569,8 +1578,8 @@ impl Game<'_> {
         }
 
         self.g_is_main_menu = false;
-        // savePlayerListData(); TODO : save !
-        // saveHallOfFameData();
+        self.save_player_list_data();
+        self.save_hall_of_fame_data();
     }
 
     fn draw_menu_title_and_demo_level_result(&mut self) {
@@ -3088,33 +3097,23 @@ impl Game<'_> {
     }
 
     fn is_action_button_pressed(&mut self) -> bool {
-        self.events
-            .keyboard_state()
-            .is_scancode_pressed(Scancode::Space)
+        self.input.is_action_button_pressed()
     }
 
     fn is_up_button_pressed(&mut self) -> bool {
-        self.events
-            .keyboard_state()
-            .is_scancode_pressed(Scancode::Up)
+        self.input.is_up_button_pressed()
     }
 
     fn is_down_button_pressed(&mut self) -> bool {
-        self.events
-            .keyboard_state()
-            .is_scancode_pressed(Scancode::Down)
+        self.input.is_down_button_pressed()
     }
 
     fn is_left_button_pressed(&mut self) -> bool {
-        self.events
-            .keyboard_state()
-            .is_scancode_pressed(Scancode::Left)
+        self.input.is_left_button_pressed()
     }
 
     fn is_right_button_pressed(&mut self) -> bool {
-        self.events
-            .keyboard_state()
-            .is_scancode_pressed(Scancode::Right)
+        self.input.is_right_button_pressed()
     }
 
     fn get_mouse_status(&mut self) -> Mouse {
@@ -3129,8 +3128,22 @@ impl Game<'_> {
 
         let mut x = mouse_state.x();
         let mut y = mouse_state.y();
-        let left_button_pressed = mouse_state.left() as u8;
-        let right_button_pressed = mouse_state.right() as u8;
+
+        // The controller moves the mouse cursor and clicks with confirm
+        // (left button) and cancel (right button)
+        let (controller_x, controller_y, controller_left, controller_right) =
+            self.input.emulate_mouse();
+        if controller_x != 0.0 || controller_y != 0.0 {
+            let (window_width, window_height) = self.video.borrow().window_size();
+            let speed = window_width as f32 / 1280.0;
+            x = (x + (speed * controller_x) as i32).clamp(0, window_width as i32);
+            y = (y + (speed * controller_y) as i32).clamp(0, window_height as i32);
+            let mouse = self.sdl_context.borrow().mouse();
+            self.video.borrow().warp_mouse(&mouse, x, y);
+        }
+
+        let left_button_pressed = (mouse_state.left() || controller_left) as u8;
+        let right_button_pressed = (mouse_state.right() || controller_right) as u8;
 
         (x, y) = self.video.borrow().window_to_screen(x, y);
 
@@ -3189,8 +3202,9 @@ impl Game<'_> {
         let previous_state = self.states.g_current_player_level_state;
         self.states.g_current_player_level_state = PlayerLevelState::NotCompleted;
 
+        // Levels are numbered from 1
         self.g_player_list_data[self.states.g_current_player_index].level_state
-            [self.states.g_current_selected_level_index as usize] = previous_state;
+            [self.states.g_current_selected_level_index as usize - 1] = previous_state;
 
         self.states.g_current_selected_level_index += 1;
         self.update_hall_of_fame_entries(); // 01ED:6618

@@ -163,6 +163,16 @@ impl Video {
         self.scaling_mode
     }
 
+    /// Size of the window, in the units of mouse positions
+    pub fn window_size(&self) -> (u32, u32) {
+        self.window.size()
+    }
+
+    /// Moves the mouse cursor in the window
+    pub fn warp_mouse(&self, mouse: &sdl2::mouse::MouseUtil, x: i32, y: i32) {
+        mouse.warp_mouse_in_window(&self.window, x, y);
+    }
+
     pub fn is_fullscreen(&self) -> bool {
         self.window.fullscreen_state() != FullscreenType::Off
     }
