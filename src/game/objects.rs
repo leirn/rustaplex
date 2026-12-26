@@ -445,7 +445,9 @@ impl Game<'_> {
                     return;
                 }
                 if below_tile == ORANGE_DISK_TILE && below_state == 0 {
-                    self.states.g_explosion_timers[below] = 6;
+                    self.states
+                        .g_current_level_state
+                        .set_explosion_timer(below, 6);
                     return;
                 }
             } else if (below_tile == RED_DISK_TILE && below_state == 0)

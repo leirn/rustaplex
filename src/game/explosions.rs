@@ -50,11 +50,13 @@ const K_EXPLOSION_TIMER: i8 = 13;
 
 impl Game<'_> {
     fn explosion_timer(&self, position: usize) -> i8 {
-        self.states.g_explosion_timers[position] as i8
+        self.states.g_current_level_state.explosion_timer(position)
     }
 
     fn set_explosion_timer(&mut self, position: usize, timer: i8) {
-        self.states.g_explosion_timers[position] = timer as u8;
+        self.states
+            .g_current_level_state
+            .set_explosion_timer(position, timer);
     }
 
     /// Detonates a 3x3 explosion centered on `position`.
@@ -254,7 +256,7 @@ impl Game<'_> {
             return;
         }
 
-        let position = self.states.g_planted_red_disk_position as usize;
+        let position = self.states.g_planted_red_disk_position;
         if self.is_idle(position, SPACE) {
             self.set_tile(position, RED_DISK, 0);
         }

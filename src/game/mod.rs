@@ -33,6 +33,7 @@ pub mod graphics;
 mod input;
 mod keyboard;
 pub mod level;
+mod level_memory;
 mod mouse;
 mod murphy;
 mod objects;
@@ -1004,8 +1005,9 @@ impl Game<'_> {
         for idx in 0..K_SIZE_OF_LEVEL_STATE_PRECEDING_PADDING {
             let value = K_LEVEL_STATE_PRECEDING_PADDING[idx];
             let value = crate::game::utils::convert_16le(value);
-            self.states.g_current_level_state_with_padding[idx].tile = (value & 0xff) as u8;
-            self.states.g_current_level_state_with_padding[idx].state = (value >> 8) as u8;
+            let padding = self.states.g_current_level_state.padding_mut();
+            padding[idx].tile = (value & 0xff) as u8;
+            padding[idx].state = (value >> 8) as u8;
         }
 
         self.states.g_frame_counter = 0xf000;
@@ -3668,6 +3670,7 @@ impl Game<'_> {
             tile.tile = raw[i];
             tile.state = 0;
         }
+        self.states.g_current_level_state.clear_explosion_timers();
         self.states.g_current_level = level;
     }
 

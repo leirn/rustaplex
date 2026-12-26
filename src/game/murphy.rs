@@ -231,7 +231,7 @@ impl Game<'_> {
                 }
                 self.set_state(position, 0x2A);
                 self.states.g_planted_red_disk_countdown = 1;
-                self.states.g_planted_red_disk_position = position as u16;
+                self.states.g_planted_red_disk_position = position;
                 self.start_murphy_animation(position, 49, 0x40, false)
             }
             UserInput::None => position,
@@ -1003,7 +1003,7 @@ impl Game<'_> {
     fn decrease_remaining_red_disks_if_needed(&mut self, position: usize) {
         // word_59B73 is the command line "infinite red disk" cheat, not supported
         if self.states.g_planted_red_disk_countdown != 0
-            && self.states.g_planted_red_disk_position as usize == position
+            && self.states.g_planted_red_disk_position == position
         {
             return;
         }
