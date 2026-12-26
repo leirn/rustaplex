@@ -281,12 +281,16 @@ impl Game<'_> {
         // initializeSystem(); --> Initialize SDL. Already done
         // initializeVideo(gFastMode); --> Initialise SDL video, ALready done
         // initializeControllers(); --> For SDL Joystick, not implemented yet
-        // initializeAudio(); --> TODO
         // readAdvancedConfig(); --> TODO : what is the use ?
 
         // handleSystemEvent(); --> SDL Quit event handling. Will be manage later in the loop, no use so early in the game
 
         log::info!("Starting game engine");
+
+        // No sound when playing demos as fast as possible
+        if self.graphics.fast_mode != FastModeType::Ultra {
+            self.sounds.initialize_audio();
+        }
 
         self.init_game_state_data();
 
