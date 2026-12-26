@@ -3614,7 +3614,7 @@ impl Game<'_> {
         //    mov byte ptr word_510C1+1, 0
         self.states.g_should_show_game_panel = true;
         self.states.g_current_panel_height = K_PANEL_BITMAP_HEIGHT;
-        self.states.g_are_enemies_frozen = false;
+        self.states.g_are_enemies_frozen = 0;
         self.states.g_is_murphy_going_through_portal &= 0xff00; // mov byte ptr gIsMurphyGoingThroughPortal, 0
         self.states.g_planted_red_disk_countdown = 0;
         self.states.g_planted_red_disk_position = 0;

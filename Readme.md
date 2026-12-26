@@ -55,8 +55,9 @@ cargo build --release
 python3 scripts/run-demo-tests.py target/release/rustaplex /tmp/open-supaplex/tests
 ```
 
-The demos the port does not replay like open-supaplex yet are listed in
-`scripts/demo-known-failures.txt`: each one points at a difference to fix.
+All 6908 demos replay like open-supaplex. A demo that stops doing so fails
+the run; one that cannot be fixed right away can be listed in
+`scripts/demo-known-failures.txt`.
 
 ## Known limitations
 

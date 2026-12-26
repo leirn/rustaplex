@@ -55,7 +55,7 @@ pub struct GameStates {
     pub g_last_drawn_hours: u8,
     pub g_is_game_running: bool,
     pub g_previous_user_input_was_none: bool, // byte_510D3 -> used to detect when to release the red disk
-    pub g_are_enemies_frozen: bool, // byte_510D7 -> 1 = turn on, anything else (0) = turn off
+    pub g_are_enemies_frozen: u8, // byte_510D7 -> 1 = turn on, anything else (0) = turn off
     pub g_scratch_gravity: bool, // byte_510D8 -> not sure what scratch gravity means exactly, but can be 0 (off) or 1 (on)
     pub g_is_murphy_going_through_portal: u16, // word_510D9
     pub g_planted_red_disk_countdown: u8, // byte_510DB
@@ -129,7 +129,7 @@ impl GameStates {
             g_last_drawn_hours: 0,
             g_is_game_running: false,
             g_previous_user_input_was_none: false,
-            g_are_enemies_frozen: false,
+            g_are_enemies_frozen: 0,
             g_scratch_gravity: false,
             g_is_murphy_going_through_portal: 0,
             g_planted_red_disk_countdown: 0,
