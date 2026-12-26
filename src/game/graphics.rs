@@ -502,7 +502,7 @@ impl Graphics {
             a: 0,
         }; K_NUMBER_OF_COLORS];
         for i in 0..K_NUMBER_OF_COLORS {
-            palette[i].r = palette_data[(i * 4)] << k_exponent;
+            palette[i].r = palette_data[i * 4] << k_exponent;
             palette[i].g = palette_data[i * 4 + 1] << k_exponent;
             palette[i].b = palette_data[i * 4 + 2] << k_exponent;
             palette[i].a = palette_data[i * 4 + 3] << k_exponent;
@@ -812,14 +812,14 @@ impl Graphics {
                     // 6 is the wide (in pixels) of this font
                     let dest_address = (dest_y + y) * K_SCREEN_WIDTH
                         + (idx * K_BITMAP_FONT_CHARACTER_8_WIDTH + dest_x + x);
+                    // Both buffers are as wide as the screen, as in open-supaplex
                     match buffer {
-                        // TODO : Write to right buffer
-                        DrawTextBuffer::G_SCREEN_PIXEL => self.set_pixel(
+                        DrawTextBuffer::ScreenPixel => self.set_pixel(
                             DestinationSurface::Screen,
                             dest_address,
                             color * pixel_value,
                         ),
-                        DrawTextBuffer::G_PANEL_RENDERED_BITMAP_DATA => self.set_pixel(
+                        DrawTextBuffer::PanelRenderedBitmapData => self.set_pixel(
                             DestinationSurface::RenderedBitmap,
                             dest_address,
                             color * pixel_value,
@@ -838,7 +838,7 @@ impl Graphics {
         text: String,
     ) {
         self.draw_text_with_chars8_font_to_buffer(
-            DrawTextBuffer::G_SCREEN_PIXEL,
+            DrawTextBuffer::ScreenPixel,
             dest_x,
             dest_y,
             color,
@@ -854,7 +854,7 @@ impl Graphics {
         text: String,
     ) {
         self.draw_text_with_chars8_font_to_buffer(
-            DrawTextBuffer::G_PANEL_RENDERED_BITMAP_DATA,
+            DrawTextBuffer::PanelRenderedBitmapData,
             dest_x,
             dest_y,
             color,
@@ -1384,8 +1384,8 @@ pub const G_TITLE2_PALETTE_DATA: ColorPaletteData = [
 ];
 
 pub enum DrawTextBuffer {
-    G_SCREEN_PIXEL,
-    G_PANEL_RENDERED_BITMAP_DATA,
+    ScreenPixel,
+    PanelRenderedBitmapData,
 }
 
 pub enum PaletteType {

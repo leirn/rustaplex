@@ -166,87 +166,50 @@ impl Level {
         }
     }
 
+    /// Port of mapLevelFileData(): a level as stored in LEVELS.DAT and
+    /// demo files (1536 bytes). `level_index` (from 0) gives the number shown
+    /// before the name.
     pub fn from_raw(level_index: usize, raw_data: [u8; K_LEVEL_DATA_LENGTH]) -> Level {
-        // TODO : fix type and data size issue
-        let mut level = Level::new();
-
-        const OFFSET_TILES: usize = 0;
-        const OFFSET_UNUSED: usize = OFFSET_TILES + K_LEVEL_SIZE;
+        const OFFSET_UNUSED: usize = K_LEVEL_SIZE;
         const OFFSET_INITIAL_GRAVITATION: usize = OFFSET_UNUSED + 4;
         const OFFSET_SPEED_FIX_MAGIC_NUMBER: usize = OFFSET_INITIAL_GRAVITATION + 1;
         const OFFSET_LEVEL_NAME: usize = OFFSET_SPEED_FIX_MAGIC_NUMBER + 1;
         const OFFSET_FREEZE_ZONKS: usize = OFFSET_LEVEL_NAME + K_LEVEL_NAME_LENGTH - 1;
         const OFFSET_NUMBER_OF_INFOTRONS: usize = OFFSET_FREEZE_ZONKS + 1;
-        const OFFSET_NUMBER_OF_SP: usize = OFFSET_NUMBER_OF_INFOTRONS + 1;
-        const OFFSET_SP_0: usize = OFFSET_NUMBER_OF_SP + 1;
-        const OFFSET_SP_1: usize = OFFSET_SP_0 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_2: usize = OFFSET_SP_1 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_3: usize = OFFSET_SP_2 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_4: usize = OFFSET_SP_3 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_5: usize = OFFSET_SP_4 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_6: usize = OFFSET_SP_5 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_7: usize = OFFSET_SP_6 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_8: usize = OFFSET_SP_7 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SP_9: usize = OFFSET_SP_8 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SCRAMBLED_CHECKSUM: usize = OFFSET_SP_9 + K_SPECIAL_PORT_STRUCT_SIZE;
-        const OFFSET_SCRAMBLED_SPEED: usize = OFFSET_SCRAMBLED_CHECKSUM + 1;
-        const OFFSET_RANDOM_SEED: usize = OFFSET_SCRAMBLED_SPEED;
+        const OFFSET_NUMBER_OF_SPECIAL_PORTS: usize = OFFSET_NUMBER_OF_INFOTRONS + 1;
+        const OFFSET_SPECIAL_PORTS: usize = OFFSET_NUMBER_OF_SPECIAL_PORTS + 1;
+        const OFFSET_SCRAMBLED_SPEED: usize =
+            OFFSET_SPECIAL_PORTS + K_LEVEL_MAX_NUMBER_OF_SPECIAL_PORTS * K_SPECIAL_PORT_STRUCT_SIZE;
+        const OFFSET_SCRAMBLED_CHECKSUM: usize = OFFSET_SCRAMBLED_SPEED + 1;
+        const OFFSET_RANDOM_SEED: usize = OFFSET_SCRAMBLED_CHECKSUM + 1;
+        const _: () = assert!(OFFSET_RANDOM_SEED + 2 == K_LEVEL_DATA_LENGTH);
 
-        level.freeze_zonks = raw_data[OFFSET_FREEZE_ZONKS];
+        let mut level = Level::new();
+        level.tiles.copy_from_slice(&raw_data[..K_LEVEL_SIZE]);
+        level
+            .unused
+            .copy_from_slice(&raw_data[OFFSET_UNUSED..OFFSET_INITIAL_GRAVITATION]);
         level.initial_gravitation = raw_data[OFFSET_INITIAL_GRAVITATION];
-        level.number_of_infotrons = raw_data[OFFSET_NUMBER_OF_INFOTRONS];
-        level.number_of_special_ports = raw_data[OFFSET_NUMBER_OF_SP];
-        level.scrambled_checksum = raw_data[OFFSET_SCRAMBLED_CHECKSUM];
-        level.scrambled_speed = raw_data[OFFSET_SCRAMBLED_SPEED];
         level.speed_fix_magic_number = raw_data[OFFSET_SPEED_FIX_MAGIC_NUMBER];
         level.name = format!(
             "{:03} {}",
             level_index + 1,
-            String::from_utf8_lossy(
-                &raw_data[OFFSET_LEVEL_NAME..(OFFSET_LEVEL_NAME + K_LEVEL_NAME_LENGTH - 1)]
-            )
+            String::from_utf8_lossy(&raw_data[OFFSET_LEVEL_NAME..OFFSET_FREEZE_ZONKS])
         );
-        level.random_seed =
-            (raw_data[OFFSET_RANDOM_SEED] as u16) << 8 | raw_data[OFFSET_RANDOM_SEED + 1] as u16; // LE or BE ?
-        level.special_ports_info[0] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_0..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_0)],
-        );
-        level.special_ports_info[1] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_1..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_1)],
-        );
-        level.special_ports_info[2] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_2..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_2)],
-        );
-        level.special_ports_info[3] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_3..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_3)],
-        );
-        level.special_ports_info[4] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_4..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_4)],
-        );
-        level.special_ports_info[5] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_5..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_5)],
-        );
-        level.special_ports_info[6] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_6..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_6)],
-        );
-        level.special_ports_info[7] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_7..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_7)],
-        );
-        level.special_ports_info[8] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_8..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_8)],
-        );
-        level.special_ports_info[9] = SpecialPortInfo::from_raw(
-            &raw_data[OFFSET_SP_9..(K_SPECIAL_PORT_STRUCT_SIZE + OFFSET_SP_9)],
-        );
-
-        for i in 0..K_LEVEL_SIZE {
-            level.tiles[i] = raw_data[i];
+        level.freeze_zonks = raw_data[OFFSET_FREEZE_ZONKS];
+        level.number_of_infotrons = raw_data[OFFSET_NUMBER_OF_INFOTRONS];
+        level.number_of_special_ports = raw_data[OFFSET_NUMBER_OF_SPECIAL_PORTS];
+        for (i, port) in level.special_ports_info.iter_mut().enumerate() {
+            let start = OFFSET_SPECIAL_PORTS + i * K_SPECIAL_PORT_STRUCT_SIZE;
+            *port = SpecialPortInfo::from_raw(&raw_data[start..start + K_SPECIAL_PORT_STRUCT_SIZE]);
         }
-
-        for i in 0..4 {
-            level.unused[i] = raw_data[OFFSET_UNUSED + i];
-        }
-
+        level.scrambled_speed = raw_data[OFFSET_SCRAMBLED_SPEED];
+        level.scrambled_checksum = raw_data[OFFSET_SCRAMBLED_CHECKSUM];
+        // Little-endian, as written by the game (convert16LE in open-supaplex)
+        level.random_seed = u16::from_le_bytes([
+            raw_data[OFFSET_RANDOM_SEED],
+            raw_data[OFFSET_RANDOM_SEED + 1],
+        ]);
         level
     }
 }
