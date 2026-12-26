@@ -37,6 +37,7 @@ mod level_memory;
 mod mouse;
 mod murphy;
 mod objects;
+mod savegame;
 mod sounds;
 mod utils;
 pub mod video;
@@ -310,6 +311,11 @@ impl Game<'_> {
 
     /// Plays the SP demo file `filename` (command line), headless with
     /// `FastModeType::Ultra`.
+    /// Starts from the saved snapshot (open-supaplex -v)
+    pub fn start_from_saved_snapshot(&mut self) {
+        self.g_should_start_from_saved_snapshot = true;
+    }
+
     pub fn set_demo_file(&mut self, filename: &str) -> Result<(), String> {
         self.demo_manager.handle_play_demo_file(filename)
     }
@@ -414,6 +420,7 @@ impl Game<'_> {
             self.draw_game_panel(); // 01ED:0311
             let number_of_infotrons: u16 = self.convert_to_easy_tiles();
             self.reset_number_of_infotrons(number_of_infotrons);
+            self.states.g_is_showing_fancy_tiles = true;
             self.find_murphy();
             self.states.g_current_panel_height = K_PANEL_BITMAP_HEIGHT;
             self.graphics
@@ -586,8 +593,8 @@ impl Game<'_> {
     }
 
     /// Port of handleGameUserInput(), limited to playing: directions/space
-    /// (or the demo inputs), toggling the game panel and leaving the level
-    /// with Escape.
+    /// (or the demo inputs), toggling the game panel, snapshots (Ctrl+W,
+    /// Ctrl+L) and leaving the level with Escape.
     fn handle_game_user_input(&mut self) {
         if self.g_is_playing_demo {
             self.simulate_demo_input();
@@ -611,6 +618,9 @@ impl Game<'_> {
                 self.states.g_current_panel_height = K_PANEL_BITMAP_HEIGHT;
             }
         }
+
+        // Snapshots (checkDebugKeys)
+        self.check_snapshot_keys();
 
         // Escape: kill Murphy and leave the level (loc_49C41)
         if self.keyboard.borrow().g_is_escape_key_pressed && self.states.g_quit_level_countdown == 0
@@ -1378,7 +1388,7 @@ impl Game<'_> {
                 self.states.g_should_leave_main_menu = true;
                 self.g_is_playing_demo = false;
                 self.states.g_should_update_total_level_time = false;
-                self.states.g_has_user_cheated = true;
+                self.g_has_user_cheated = true;
                 //prepareDemoRecordingFilename();
                 // This adds dashes to the level name or something?
                 self.demo_manager

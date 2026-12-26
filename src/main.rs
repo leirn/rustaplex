@@ -60,6 +60,11 @@ struct Args {
     /// otherwise), like open-supaplex -u
     #[arg(short, long, value_name = "FILE")]
     ultra_quick_demo: Option<String>,
+
+    /// Starts from the saved snapshot (SAVEGAME.SAV, saved with Ctrl+W in a
+    /// level), like open-supaplex -v
+    #[arg(short = 'v', long)]
+    load_snapshot: bool,
     // TODO : add custom level file
 }
 
@@ -86,7 +91,11 @@ fn main() {
         .stack_size(32 * 1024 * 1024)
         .spawn(move || match args.ultra_quick_demo {
             None => {
-                Game::new(FastModeType::None).start();
+                let mut game = Game::new(FastModeType::None);
+                if args.load_snapshot {
+                    game.start_from_saved_snapshot();
+                }
+                game.start();
                 0
             }
             Some(demo) => run_demo_test(&demo),
