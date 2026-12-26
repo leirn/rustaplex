@@ -39,7 +39,12 @@ pub struct Video {
     /// One palette index (0-15) per pixel
     pixels: Vec<u8>,
     g_color_palette: ColorPalette,
+    /// The 256 colors of the screen: the game palette (16 colors) and the
+    /// colors set with set_global_palette_color (the advanced menu's text)
+    colors: Vec<[u8; 3]>,
     palette: Palette,
+    /// Index of the scaling mode, see set_scaling_mode_index
+    scaling_mode: u8,
 }
 
 impl Video {
@@ -69,7 +74,9 @@ impl Video {
             window,
             pixels: vec![0; K_FULL_SCREEN_FRAMEBUFFER_LENGTH],
             g_color_palette: G_BLACK_PALETTE,
-            palette: to_render_palette(&G_BLACK_PALETTE),
+            colors: vec![[0; 3]; 256],
+            palette: Palette::new(&[[0; 3]; 256]).expect("256 colors"),
+            scaling_mode: 0,
         }
     }
 
@@ -124,7 +131,46 @@ impl Video {
 
     pub fn set_color_palette(&mut self, palette: ColorPalette) {
         self.g_color_palette = palette;
-        self.palette = to_render_palette(&palette);
+        for (color, entry) in palette.iter().zip(self.colors.iter_mut()) {
+            *entry = [color.r, color.g, color.b];
+        }
+        self.palette = Palette::new(&self.colors).expect("256 colors");
+    }
+
+    /// Port of setGlobalPaletteColor(): a screen color outside the game
+    /// palette
+    pub fn set_global_palette_color(&mut self, index: u8, color: [u8; 3]) {
+        self.colors[index as usize] = color;
+        self.palette = Palette::new(&self.colors).expect("256 colors");
+    }
+
+    /// Scaling mode of open-supaplex: 0 fit (default), 1 zoom, 2 integer
+    /// factor, 3 stretch to the window, 4 fit at 4:3
+    pub fn set_scaling_mode_index(&mut self, mode: u8) {
+        self.scaling_mode = mode;
+        let (scaling, aspect_correction) = match mode {
+            1 => (ScalingMode::AspectFill, false),
+            2 => (ScalingMode::IntegerFactor, false),
+            3 => (ScalingMode::Stretch, false),
+            4 => (ScalingMode::AspectFit, true),
+            _ => (ScalingMode::AspectFit, false),
+        };
+        self.set_scaling_mode(scaling);
+        self.set_aspect_correction(aspect_correction);
+    }
+
+    pub fn scaling_mode(&self) -> u8 {
+        self.scaling_mode
+    }
+
+    pub fn is_fullscreen(&self) -> bool {
+        self.window.fullscreen_state() != FullscreenType::Off
+    }
+
+    pub fn set_fullscreen(&mut self, fullscreen: bool) {
+        if fullscreen != self.is_fullscreen() {
+            self.toggle_fullscreen();
+        }
     }
 
     /// Display the current picture (waits for VSync)
@@ -179,12 +225,4 @@ impl Video {
         let screen_y = (y as f32 - viewport.y) * K_SCREEN_HEIGHT as f32 / viewport.height;
         (screen_x.floor() as i32, screen_y.floor() as i32)
     }
-}
-
-fn to_render_palette(palette: &ColorPalette) -> Palette {
-    let colors: Vec<[u8; 3]> = palette
-        .iter()
-        .map(|color| [color.r, color.g, color.b])
-        .collect();
-    Palette::new(&colors).expect("The game palette has 16 colors")
 }

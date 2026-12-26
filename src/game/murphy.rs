@@ -1011,7 +1011,7 @@ impl Game<'_> {
         self.draw_number_of_remaining_red_disks();
     }
 
-    fn draw_number_of_remaining_red_disks(&mut self) {
+    pub(super) fn draw_number_of_remaining_red_disks(&mut self) {
         let count = self.states.g_number_of_remaining_red_disks;
         let color = if count != 0 { 6 } else { 8 };
         self.graphics.draw_text_with_chars8_font_to_game_panel(
