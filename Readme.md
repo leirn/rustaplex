@@ -35,6 +35,14 @@ The script checks the archive checksums, puts the import libraries in `sdl2/` (u
 `build.rs`) and the DLLs (`SDL2.dll`, `SDL2_mixer.dll`, `libxmp.dll` for the music) next
 to `Cargo.toml`, where `cargo run` finds them. They are all ignored by git.
 
+## Sound
+
+Music and sound effects come from `resources/audio` (XM music, WAV effects),
+played through SDL2_mixer like OpenSupaplex. The sound card chosen in the
+options menu (internal, samples, AdLib, Sound Blaster, Roland, combined)
+picks the files; the choice and the music/effects switches are saved in
+`SUPAPLEX.CFG`. Without an audio device the game runs silently.
+
 ## Saving a game
 
 In a level, Ctrl+W saves the game state to `resources/SAVEGAME.SAV` and Ctrl+L
