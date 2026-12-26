@@ -35,6 +35,17 @@ The script checks the archive checksums, puts the import libraries in `sdl2/` (u
 `build.rs`) and the DLLs (`SDL2.dll`, `SDL2_mixer.dll`, `libxmp.dll` for the music) next
 to `Cargo.toml`, where `cargo run` finds them. They are all ignored by git.
 
+## Saving a game
+
+In a level, Ctrl+W saves the game state to `resources/SAVEGAME.SAV` and Ctrl+L
+loads it back; the panel shows `WR` (saved), `LD` (loaded) or `XX` (error).
+`cargo run -- -v` starts directly from the saved game. As in the original, a
+level finished after loading a saved game does not count in the player's
+progress.
+
+The file has the same format and keys as OpenSupaplex's (`[OSPX]` section,
+version 113).
+
 ## Releases
 
 Pushing a tag `v*` runs the `Release` workflow: it builds a Windows package (executable,

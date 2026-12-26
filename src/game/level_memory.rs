@@ -105,6 +105,46 @@ impl LevelMemory {
         *self.byte_mut(Self::timer_byte(position)) = timer as u8;
     }
 
+    /// The padding and the level tiles as tile / state bytes, like
+    /// open-supaplex gCurrentLevelStateWithPadding (what savegames hold).
+    pub fn state_bytes(&self) -> Vec<u8> {
+        self.tiles[START..LEVEL + K_LEVEL_DATA_LENGTH]
+            .iter()
+            .flat_map(|t| [t.tile, t.state])
+            .collect()
+    }
+
+    /// Restores what [`Self::state_bytes`] returned. False if the size is wrong.
+    pub fn set_state_bytes(&mut self, bytes: &[u8]) -> bool {
+        let tiles = &mut self.tiles[START..LEVEL + K_LEVEL_DATA_LENGTH];
+        if bytes.len() != tiles.len() * 2 {
+            return false;
+        }
+        for (tile, pair) in tiles.iter_mut().zip(bytes.chunks(2)) {
+            tile.tile = pair[0];
+            tile.state = pair[1];
+        }
+        true
+    }
+
+    /// The explosion timers as bytes.
+    pub fn timer_bytes(&self) -> Vec<u8> {
+        (0..K_LEVEL_DATA_LENGTH)
+            .map(|i| self.explosion_timer(i) as u8)
+            .collect()
+    }
+
+    /// Restores what [`Self::timer_bytes`] returned. False if the size is wrong.
+    pub fn set_timer_bytes(&mut self, bytes: &[u8]) -> bool {
+        if bytes.len() != K_LEVEL_DATA_LENGTH {
+            return false;
+        }
+        for (i, byte) in bytes.iter().enumerate() {
+            self.set_explosion_timer(i, *byte as i8);
+        }
+        true
+    }
+
     /// Clears the explosion timers (they follow the level).
     pub fn clear_explosion_timers(&mut self) {
         for tile in &mut self.tiles[LEVEL + K_LEVEL_DATA_LENGTH..] {
@@ -150,5 +190,24 @@ mod tests {
         assert_eq!(memory[K_LEVEL_DATA_LENGTH].tile, 5);
         assert_eq!(memory[K_LEVEL_DATA_LENGTH].state, (-3i8) as u8);
         assert_eq!(memory.explosion_timer(1), -3);
+    }
+
+    #[test]
+    fn saves_and_restores_bytes() {
+        let mut memory = LevelMemory::new();
+        memory.padding_mut()[3].state = 9;
+        memory[100].tile = 4;
+        memory.set_explosion_timer(7, -13);
+        let state = memory.state_bytes();
+        let timers = memory.timer_bytes();
+        assert_eq!(state.len(), 2 * (PADDING + K_LEVEL_DATA_LENGTH));
+
+        let mut copy = LevelMemory::new();
+        assert!(copy.set_state_bytes(&state));
+        assert!(copy.set_timer_bytes(&timers));
+        assert_eq!(copy.padding_mut()[3].state, 9);
+        assert_eq!(copy[100].tile, 4);
+        assert_eq!(copy.explosion_timer(7), -13);
+        assert!(!copy.set_state_bytes(&state[1..]));
     }
 }

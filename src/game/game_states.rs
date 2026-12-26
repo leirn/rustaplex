@@ -86,7 +86,8 @@ pub struct GameStates {
     pub g_player_name: String,
     pub g_current_level_name: String,
     pub g_is_level_started_as_demo: bool,
-    pub g_has_user_cheated: bool,
+    /// False once convert_to_easy_tiles' changes were undone (byte_59B7B)
+    pub g_is_showing_fancy_tiles: bool,
     pub g_new_player_entry_index: usize,
     pub g_new_player_name_length: u8,
     pub g_current_panel_height: usize,
@@ -161,7 +162,7 @@ impl GameStates {
             g_player_name: String::new(),
             g_current_level_name: String::new(),
             g_is_level_started_as_demo: false,
-            g_has_user_cheated: false,
+            g_is_showing_fancy_tiles: true,
 
             g_new_player_entry_index: 0,
             g_new_player_name_length: 0,

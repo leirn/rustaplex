@@ -4,3 +4,4 @@
 /sdl2/
 *.dll
 open-supaplex/
+resources/SAVEGAME.S*
