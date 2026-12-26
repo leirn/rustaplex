@@ -24,7 +24,11 @@ use crate::game::globals::*;
 use crate::game::level::Level;
 
 use crate::game::UserInput;
+use std::fs::File;
+use std::io::Read;
 
+// word_5A33C keeps its name of the original game
+#[allow(non_snake_case)]
 pub struct DemoManager {
     pub g_levels_dat_filename: String,
     pub g_sp_demo_filename: String,
@@ -57,24 +61,42 @@ pub struct DemoManager {
     pub word_5A33C: u16,
 }
 impl DemoManager {
-    /// Port of handlePlayDemoFile(): prepares a demo file in the SP format
-    /// (level, then inputs) given on the command line. Demo files of the
-    /// original game (inputs only) are refused here: their level is in
-    /// LEVELS.DAT, play them from the menu.
-    pub fn handle_play_demo_file(&mut self, filename: &str) -> Result<(), String> {
+    /// Port of handlePlayDemoFile(): prepares an SP file given on the command
+    /// line: a demo (level, then inputs) or a level alone, which can only be
+    /// played (not in fast mode). Demo files of the original game (inputs
+    /// only) are refused here: their level is in LEVELS.DAT, play them from
+    /// the menu.
+    pub fn handle_play_demo_file(
+        &mut self,
+        filename: &str,
+        fast_mode: FastModeType,
+    ) -> Result<(), String> {
         let length = std::fs::metadata(filename)
             .map_err(|err| format!("Bad or missing file {}. {}", filename, err))?
             .len() as usize;
         if length > K_MAX_BASE_DEMO_SIZE + K_MAX_DEMO_SIGNATURE_SIZE + K_LEVEL_DATA_LENGTH {
             return Err(format!("File >> Demo: {}", filename));
         }
-        if length <= K_LEVEL_DATA_LENGTH {
+        if length < K_LEVEL_DATA_LENGTH {
             return Err(format!("File < Level: {}", filename));
         }
+        let is_demo = length > K_LEVEL_DATA_LENGTH;
+        if !is_demo && fast_mode != FastModeType::None {
+            return Err(format!("SP without demo: {}", filename));
+        }
         self.demo_file_name = filename.to_string();
-        self.file_is_demo = true;
+        self.file_is_demo = is_demo;
         self.g_is_sp_demo_available_to_run = 2;
         Ok(())
+    }
+
+    /// The level at the start of the SP file given on the command line
+    pub fn read_sp_file_level(&self) -> [u8; K_LEVEL_DATA_LENGTH] {
+        let mut raw = [0; K_LEVEL_DATA_LENGTH];
+        if let Err(e) = File::open(&self.demo_file_name).and_then(|mut f| f.read_exact(&mut raw)) {
+            log::warn!("Can't read the level of {}: {}", self.demo_file_name, e);
+        }
+        raw
     }
 
     pub fn new() -> DemoManager {
@@ -91,7 +113,7 @@ impl DemoManager {
             g_demo_random_seeds: [0; K_NUMBER_OF_DEMOS],
             g_demos: Box::new(Demos::new()),
             k_original_demo_file_sizes: [
-                0x00cE, 0x016a, 0x0146, 0x00cd, 0x024d, 0x012c, 0x01a7, 0x01fb, 0x01d2, 0x02fd,
+                0x00ce, 0x016a, 0x0146, 0x00cd, 0x024d, 0x012c, 0x01a7, 0x01fb, 0x01d2, 0x02fd,
             ],
             k_original_demo_first_file_chunks: [
                 FirstOriginalDemoFileChunk {

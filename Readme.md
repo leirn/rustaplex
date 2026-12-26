@@ -37,6 +37,30 @@ The script checks the archive checksums, puts the import libraries in `sdl2/` (u
 `build.rs`) and the DLLs (`SDL2.dll`, `SDL2_mixer.dll`, `libxmp.dll` for the music) next
 to `Cargo.toml`, where `cargo run` finds them. They are all ignored by git.
 
+## Command line
+
+The options of OpenSupaplex (`rustaplex --help`):
+
+| Option | |
+|---|---|
+| `-z NN`, `--level-set` | level set 0 to 99 instead of the original one |
+| `-l NNN`, `--level` | start directly in level 1 to 111 |
+| `-n NN`, `--player` | player 1 to 20 at start |
+| `-g NN`, `--game-speed` | game speed 0 to 10 at start |
+| `-t`, `--test-mode` | every level skipped, no score saved |
+| `-d`, `--debug` | debug mode at start |
+| `-v`, `--load-savegame` | start from the saved game |
+| `-e` / `-s` | never / always shake the screen on explosions |
+| `-k`, `--red-disk-cheat` | the infinite red disk trick of the original game |
+| `-f`, `--force-savegame-sav` | one SAVEGAME.SAV whatever the level set |
+| `-o`, `--original-demos` | record demos as DEMOx.BIN |
+| `-p FILE`, `--play-sp-file` | play an SP file (demo or level alone) at start, and with F12 in the menu |
+| `-q FILE` / `-u FILE` | quick / headless demo test, prints the result |
+| `--loglevel LEVEL` | log level (trace, debug, info, warn, error, off) |
+
+Rustaplex reads the level names from LEVELS.DAT directly, so the `-r` option
+of OpenSupaplex (recreate LEVEL.LST) is not needed.
+
 ## Sound
 
 Music and sound effects come from `resources/audio` (XM music, WAV effects),

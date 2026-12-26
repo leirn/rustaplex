@@ -84,12 +84,43 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 use video::Video;
 
+/// Options of the command line (open-supaplex parseCommandLineOptions)
+#[derive(Default)]
+pub struct CommandLine {
+    /// Level set 0 to 99 instead of the original one (-z)
+    pub level_set: Option<u8>,
+    /// Level to play at start, 1 to 111 (-l)
+    pub level: Option<u8>,
+    /// Player at start, 1 to 20 (-n)
+    pub player: Option<u8>,
+    /// Game speed at start, 0 to 10 (-g)
+    pub game_speed: Option<u8>,
+    /// Every level skipped and no score saved (-t)
+    pub test_mode: bool,
+    /// Debug mode at start (-d)
+    pub debug: bool,
+    /// The screen never shakes (-e)
+    pub no_shake_explosions: bool,
+    /// The screen shakes on every explosion (-s)
+    pub shake_explosions: bool,
+    /// Infinite red disk cheat of the original game (-k)
+    pub red_disk_cheat: bool,
+    /// One SAVEGAME.SAV whatever the level set (-f)
+    pub force_savegame_sav: bool,
+    /// Starts from the saved game (-v)
+    pub load_savegame: bool,
+    /// Records DEMOx.BIN files (-o)
+    pub original_demo_filenames: bool,
+}
+
 struct Files {
     player: String,
     level_list: String,
     hall_of_fame: String,
     demo_bin: String,
     savegame: String,
+    /// SAVEGAME.SAV whatever the level set (command line -f)
+    always_write_savegame_sav: bool,
 }
 
 impl Files {
@@ -100,6 +131,7 @@ impl Files {
             hall_of_fame: G_HALL_OF_FAME_LST_FILENAME.to_string(),
             demo_bin: "DEMO0.BIN".to_string(),
             savegame: G_SAVEGAME_SAV_FILENAME.to_string(),
+            always_write_savegame_sav: false,
         }
     }
 
@@ -126,7 +158,9 @@ impl Files {
             current_suffix = "AV";
         }
 
-        self.savegame = format!("{}{}", self.savegame.get(0..0xa).unwrap(), current_suffix);
+        if !self.always_write_savegame_sav {
+            self.savegame = format!("{}{}", self.savegame.get(0..0xa).unwrap(), current_suffix);
+        }
     }
 }
 
@@ -146,6 +180,8 @@ const K_SPEED_TIME_FACTORS: [f32; 11] = [
 ];
 const K_DEFAULT_GAME_SPEED: u8 = 10;
 
+// Some fields keep the names of the original game (byte_5A19B...)
+#[allow(non_snake_case)]
 pub struct Game<'a> {
     files: Files,
     sounds: Sounds<'a>,
@@ -229,6 +265,10 @@ pub struct Game<'a> {
     g_advanced_menu_record_demo_index: u8,
     /// Screen under the advanced options menu
     g_advanced_menu_base_bitmap: Option<[u8; K_FULL_SCREEN_FRAMEBUFFER_LENGTH]>,
+    /// Game speed from the command line (-g)
+    g_forced_initial_game_speed: Option<u8>,
+    /// Infinite red disk cheat of the original game (-k, word_59B73)
+    g_is_red_disk_cheat_enabled: bool,
 }
 
 impl Game<'_> {
@@ -336,6 +376,8 @@ impl Game<'_> {
             g_advanced_menu_play_demo_index: 0,
             g_advanced_menu_record_demo_index: 0,
             g_advanced_menu_base_bitmap: None,
+            g_forced_initial_game_speed: None,
+            g_is_red_disk_cheat_enabled: false,
             mouse: Mouse::default(),
         };
         game.graphics.fast_mode = fast_mode;
@@ -346,11 +388,11 @@ impl Game<'_> {
     /// command line in fast mode.
     pub fn start(&mut self) {
         // Based from open-supaplex
-        // parseCommandLineOptions(argc, argv); --> Not used yet
+        // parseCommandLineOptions(argc, argv); --> apply_command_line()
         // initializeLogging(); --> No logging system
         // initializeSystem(); --> Initialize SDL. Already done
         // initializeVideo(gFastMode); --> Initialise SDL video, ALready done
-        // initializeControllers(); --> For SDL Joystick, not implemented yet
+        // initializeControllers(); --> Input::new()
 
         // handleSystemEvent(); --> SDL Quit event handling. Will be manage later in the loop, no use so early in the game
 
@@ -362,11 +404,20 @@ impl Game<'_> {
             self.read_advanced_config();
         }
 
+        // The speed from the command line wins over the saved one
+        if let Some(speed) = self.g_forced_initial_game_speed {
+            self.g_game_speed = speed;
+        }
+
         self.init_game_state_data();
 
         self.generate_random_seed_from_clock();
 
-        if self.graphics.fast_mode == FastModeType::None {
+        // The opening is skipped when the game starts directly in a level
+        let starts_in_level = self.g_should_start_from_saved_snapshot
+            || self.g_is_forced_level != 0
+            || self.demo_manager.g_is_sp_demo_available_to_run != 0;
+        if self.graphics.fast_mode == FastModeType::None && !starts_in_level {
             self.splash_and_opening();
         } else {
             self.initialize_fade_palette();
@@ -385,6 +436,65 @@ impl Game<'_> {
 
     /// Plays the SP demo file `filename` (command line), headless with
     /// `FastModeType::Ultra`.
+    /// Port of parseCommandLineOptions(): applies the options given on the
+    /// command line, before start().
+    pub fn apply_command_line(&mut self, options: &CommandLine) {
+        if let Some(level_set) = options.level_set {
+            let suffix = format!("{:02}", level_set.min(99));
+            log::info!("Replacing level set with {}", suffix);
+            self.set_level_set_suffix(&suffix);
+        }
+        if let Some(level) = options.level {
+            let level = level.clamp(1, K_NUMBER_OF_LEVELS as u8);
+            log::info!("Playing level {}", level);
+            self.g_is_forced_level = level;
+        }
+        if let Some(player) = options.player {
+            let player = player.clamp(1, K_NUMBER_OF_PLAYERS as u8);
+            log::info!("Forcing player {}", player);
+            self.states.g_current_player_index = player as usize - 1;
+            self.current_ranking_index = player - 1;
+        }
+        if let Some(speed) = options.game_speed {
+            let speed = speed.min(K_NUMBER_OF_GAME_SPEEDS as u8 - 1);
+            log::info!("Starting with speed {}", speed);
+            self.g_forced_initial_game_speed = Some(speed);
+        }
+        if options.test_mode {
+            self.enable_test_mode();
+        }
+        if options.debug {
+            log::info!("Debug mode enabled");
+            self.g_is_debug_mode_enabled = true;
+        }
+        self.states.g_shake_with_explosion_disabled = options.no_shake_explosions;
+        self.states.g_should_shake_with_all_explosions = options.shake_explosions;
+        self.g_is_red_disk_cheat_enabled = options.red_disk_cheat;
+        if options.force_savegame_sav {
+            self.files.always_write_savegame_sav = true;
+            self.files.savegame = G_SAVEGAME_SAV_FILENAME.to_string();
+        }
+        if options.load_savegame {
+            self.start_from_saved_snapshot();
+        }
+        self.g_should_record_with_original_demo_filenames = options.original_demo_filenames;
+    }
+
+    /// Port of handleEnableTestModeOption(): every level skipped, no score
+    /// saved
+    fn enable_test_mode(&mut self) {
+        log::info!("Enabling test mode");
+        self.g_is_forced_cheat_mode = true;
+        let first_player = &mut self.g_player_list_data[0];
+        first_player.name = String::from("(FORCED)");
+        first_player.level_state = [PlayerLevelState::Skipped; K_NUMBER_OF_LEVELS];
+        for i in 1..3 {
+            self.g_player_list_data[i].name = String::from("        ");
+            self.g_ranking_text_entries[K_RANKING_FIRST_PLAYER_INDEX + i] =
+                String::from(" ").repeat(22);
+        }
+    }
+
     /// Records demos as DEMOx.BIN instead of SP files (open-supaplex -o)
     pub fn record_with_original_demo_filenames(&mut self) {
         self.g_should_record_with_original_demo_filenames = true;
@@ -396,7 +506,8 @@ impl Game<'_> {
     }
 
     pub fn set_demo_file(&mut self, filename: &str) -> Result<(), String> {
-        self.demo_manager.handle_play_demo_file(filename)
+        let fast_mode = self.graphics.fast_mode;
+        self.demo_manager.handle_play_demo_file(filename, fast_mode)
     }
 
     fn splash_and_opening(&mut self) {
@@ -916,7 +1027,10 @@ impl Game<'_> {
 
     /// Read the list of players in hall of fame file
     fn read_hall_fame_lst(&mut self) {
-        let path = format!("{}/{}", RESSOURCES_PATH, G_HALL_OF_FAME_LST_FILENAME);
+        if self.g_is_forced_cheat_mode {
+            return;
+        }
+        let path = format!("{}/{}", RESSOURCES_PATH, self.files.hall_of_fame);
         let hof_lst_file_path = Path::new(&path);
         match hof_lst_file_path.try_exists().unwrap_or_else(|_| {
             panic!(
@@ -943,7 +1057,10 @@ impl Game<'_> {
 
     /// Read the PLAYER.DAT file to load previous player save.
     fn read_players_lst(&mut self) {
-        let path = format!("{}/{}", RESSOURCES_PATH, G_PLAYERS_LST_FILENAME);
+        if self.g_is_forced_cheat_mode {
+            return;
+        }
+        let path = format!("{}/{}", RESSOURCES_PATH, self.files.player);
         let player_lst_file_path = Path::new(&path);
         match player_lst_file_path
             .try_exists()
@@ -1598,7 +1715,7 @@ impl Game<'_> {
         }
         self.byte_59B83 = false;
 
-        let mut message = String::new();
+        let message;
         if !self.byte_5A19B {
             if !self.states.g_is_level_started_as_demo {
                 message = String::from("     LEVEL FAILED      ");
@@ -1683,10 +1800,8 @@ impl Game<'_> {
             })
             .collect::<Vec<RankingEntry>>();
 
-        let mut number_of_changes: u8 = 0;
-
         loop {
-            number_of_changes = 0;
+            let mut number_of_changes: u8 = 0;
 
             for i in 0..(K_NUMBER_OF_PLAYERS - 1) {
                 let total_seconds = ranking_entries[i].hours as u32 * 3600
@@ -1737,6 +1852,7 @@ impl Game<'_> {
         }
     }
 
+    #[allow(non_snake_case)] // name of the original game
     fn sub_4C407(&mut self) {
         if self.g_level_failed {
             self.g_level_failed = false;
@@ -1930,7 +2046,7 @@ impl Game<'_> {
     }
 
     fn draw_main_menum_button_borders(&mut self) {
-        let mut color = 0;
+        let mut color;
 
         if self.button_states.g_player_list_button_pressed {
             if !self.button_states.g_player_list_up_button_pressed {
@@ -2270,8 +2386,8 @@ impl Game<'_> {
 
         self.draw_text_with_chars6_font_with_opaque_background_if_possible(168, 127, 8, message);
 
-        let mut mouse_x = 0;
-        let mut mouse_y = 0;
+        let mut mouse_x;
+        let mut mouse_y;
 
         loop {
             self.graphics.video_loop();
@@ -3162,7 +3278,7 @@ impl Game<'_> {
             return;
         }
 
-        let path = format!("{}/{}", RESSOURCES_PATH, G_PLAYERS_LST_FILENAME);
+        let path = format!("{}/{}", RESSOURCES_PATH, self.files.player);
         let player_lst_file_path = Path::new(&path);
         let mut file = File::create(player_lst_file_path)
             .unwrap_or_else(|_| panic!("Error while opening {}", G_PLAYERS_LST_FILENAME));
@@ -3178,7 +3294,7 @@ impl Game<'_> {
             return;
         }
 
-        let path = format!("{}/{}", RESSOURCES_PATH, G_HALL_OF_FAME_LST_FILENAME);
+        let path = format!("{}/{}", RESSOURCES_PATH, self.files.hall_of_fame);
         let hof_lst_file_path = Path::new(&path);
 
         let mut file = File::create(hof_lst_file_path)
@@ -3570,7 +3686,7 @@ impl Game<'_> {
     }
 
     fn rotate_level_set(&mut self, descending: bool) {
-        let mut current_suffix = "AT";
+        let mut current_suffix;
         let mut new_suffix;
         loop {
             current_suffix = self.level_manager.g_levels_dat_filename.get(8..).unwrap();
@@ -3740,28 +3856,29 @@ impl Game<'_> {
         self.states.g_planted_red_disk_position = 0;
     }
 
-    /// Port of open-supaplex readLevels() for the non-demo case: loads the
-    /// selected level from LEVELS.DAT into g_current_level and g_current_level_state.
-    // TODO: demo cases (gIsPlayingDemo / gIsSPDemoAvailableToRun)
     /// Port of readLevels(): the selected level, or the level of the demo
     /// being played.
     fn read_levels(&mut self) {
         let original_demo = self.demo_manager.g_selected_original_demo_level_number & 0xff != 0;
-        let (level_number, raw) = if self.g_is_playing_demo && !original_demo {
-            // Demo files of the speed fix versions hold their own level
-            let index = self.demo_manager.g_demo_index_or_demo_level_number as usize;
-            (index as u8 + 1, self.demo_manager.g_demos.level_raw[index])
-        } else {
-            let level_number = if self.g_is_playing_demo {
-                self.demo_manager.g_demo_index_or_demo_level_number as u8
+        let (level_number, raw) =
+            if !self.g_is_playing_demo && self.demo_manager.g_is_sp_demo_available_to_run != 0 {
+                // An SP file given on the command line holds its own level
+                (1, self.demo_manager.read_sp_file_level())
+            } else if self.g_is_playing_demo && !original_demo {
+                // Demo files of the speed fix versions hold their own level
+                let index = self.demo_manager.g_demo_index_or_demo_level_number as usize;
+                (index as u8 + 1, self.demo_manager.g_demos.level_raw[index])
             } else {
-                self.states.g_current_selected_level_index
+                let level_number = if self.g_is_playing_demo {
+                    self.demo_manager.g_demo_index_or_demo_level_number as u8
+                } else {
+                    self.states.g_current_selected_level_index
+                };
+                (
+                    level_number,
+                    self.level_manager.read_level_raw(level_number),
+                )
             };
-            (
-                level_number,
-                self.level_manager.read_level_raw(level_number),
-            )
-        };
         let level = Level::from_raw(level_number as usize - 1, raw);
         self.g_current_level_raw = raw;
 
@@ -4178,11 +4295,9 @@ impl Game<'_> {
 
     fn convert_to_easy_tiles(&mut self) -> u16 {
         let mut number_of_infotrons = 0;
-        let mut number_of_something = 0; // this is bx, just counts the number of tiles so technically is same as cx at this point… probably a return value but I don't see it used anywhere???
 
         for i in 0..K_LEVEL_SIZE {
             let current_tile = i;
-            number_of_something += 1;
 
             if self.states.g_current_level_state[current_tile].tile == 0xf1 {
                 self.states.g_current_level_state[current_tile].tile =
@@ -4197,7 +4312,8 @@ impl Game<'_> {
                 number_of_infotrons += 1;
                 continue; // jmp short loc_4A3B0
             }
-            // TODO: what are these gIsGameBusy for??
+            // gIsGameBusy: set while convert_to_easy_tiles runs for a level
+            // restart, so that only infotrons are counted
             if (self.g_is_game_busy
                 || self.states.g_current_level_state[current_tile].state != 0
                 || self.states.g_current_level_state[current_tile].tile != LevelTileType::SnikSnak as u8)
@@ -4409,7 +4525,7 @@ impl Game<'_> {
             scroll_y = 0;
         }
 
-        let mut max_scroll_y = 0;
+        let max_scroll_y;
 
         if !self.states.g_should_show_game_panel {
             max_scroll_y = (K_LEVEL_BITMAP_HEIGHT - K_SCREEN_HEIGHT) as i32;

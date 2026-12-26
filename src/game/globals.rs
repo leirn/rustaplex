@@ -275,6 +275,8 @@ pub const K_PLAYER_ENTRY_SIZE: usize = K_PLAYER_NAME_LENGTH + 1 + 3 + K_NUMBER_O
 pub const K_HALL_OF_FAME_ENTRY_SIZE: usize = K_PLAYER_NAME_LENGTH + 1 + 3;
 pub const K_PLAYER_NAME_LENGTH: usize = 8;
 pub const K_NUMBER_OF_PLAYERS: usize = 20;
+/// Index of the first player in the rankings text (open-supaplex kRankingFirstPlayerIndex)
+pub const K_RANKING_FIRST_PLAYER_INDEX: usize = 2;
 pub const K_NUMBER_OF_HALL_OF_FAME_ENTRIES: usize = 3;
 
 #[derive(Default, Clone, Copy)]
@@ -298,7 +300,8 @@ impl SpecialPortInfo {
             panic!("Wrong input size !!!");
         }
         SpecialPortInfo {
-            position: ((raw_data[0] as u16) << 8) + raw_data[1] as u16, // LE or BE ?
+            // Big-endian in the file (open-supaplex swaps it when using it)
+            position: u16::from_be_bytes([raw_data[0], raw_data[1]]),
             gravity: raw_data[2],
             freeze_zonks: raw_data[3],
             freeze_enemies: raw_data[4],
@@ -311,7 +314,7 @@ pub const K_SPECIAL_PORT_STRUCT_SIZE: usize = 6;
 
 pub const K_LEVEL_MAX_NUMBER_OF_SPECIAL_PORTS: usize = 10;
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Clone, Copy, Debug)]
 pub enum FastModeType {
     None,
     Normal,

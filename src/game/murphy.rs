@@ -1001,8 +1001,10 @@ impl Game<'_> {
     }
 
     fn decrease_remaining_red_disks_if_needed(&mut self, position: usize) {
-        // word_59B73 is the command line "infinite red disk" cheat, not supported
-        if self.states.g_planted_red_disk_countdown != 0
+        // With the red disk cheat (word_59B73), planting a disk where Murphy
+        // stands gives it back
+        if !self.g_is_red_disk_cheat_enabled
+            && self.states.g_planted_red_disk_countdown != 0
             && self.states.g_planted_red_disk_position == position
         {
             return;
