@@ -45,8 +45,8 @@ pub struct Graphics {
     g_level_bitmap_data: Box<[u8; K_LEVEL_BITMAP_WIDTH * K_LEVEL_BITMAP_HEIGHT]>,
     g_palettes: Box<[ColorPalette; K_NUMBER_OF_PALETTES]>,
     g_current_palette: ColorPalette,
-    g_should_show_fps: bool,
-    g_should_limit_fps: bool,
+    pub g_should_show_fps: bool,
+    pub g_should_limit_fps: bool,
     s_number_of_frames: u32,
     g_frame_rate_reference_time: u32,
     g_frame_rate: f32,
@@ -622,12 +622,9 @@ impl Graphics {
 
     pub fn video_loop(&mut self) {
         if self.g_should_show_fps {
-            // TODO
-            /*
-            char frameRateString[5] = "";
-            sprintf(frameRateString, "%4.1f", MIN(gFrameRate, 999.9)); // Don't show more than 999.9 FPS, not necessary
-
-            drawTextWithChars6FontWithOpaqueBackground(0, 0, 6, frameRateString);*/
+            // No more than 999.9 FPS, not necessary
+            let frame_rate = format!("{:4.1}", self.g_frame_rate.min(999.9));
+            self.draw_text_with_chars6_font_with_opaque_background(0, 0, 6, frame_rate);
         }
 
         //handleSystemEvents(); // Make sure the app stays responsive
@@ -1001,6 +998,14 @@ impl Graphics {
             PaletteType::ControlsPalette => self.g_palettes[2],
             PaletteType::GameDimmedPalette => self.g_palettes[3],
         }
+    }
+
+    /// Port of replaceCurrentPaletteColor(): changes one color of the
+    /// current palette (the flashing background of the debug mode)
+    pub fn replace_current_palette_color(&mut self, index: usize, r: u8, g: u8, b: u8) {
+        let mut palette = self.g_current_palette;
+        palette[index] = Color { r, g, b, a: 255 };
+        self.set_palette_data(palette);
     }
 
     pub fn set_palette(&mut self, palette: PaletteType) {

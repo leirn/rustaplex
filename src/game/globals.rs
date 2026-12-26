@@ -31,6 +31,10 @@ pub const K_LEVEL_HEIGHT: usize = 24;
 pub const K_LEVEL_SIZE: usize = K_LEVEL_WIDTH * K_LEVEL_HEIGHT;
 
 pub const K_NUMBER_OF_LEVELS: usize = 111;
+/// Version of the game, in savegames and recorded demos (open-supaplex kGameVersion)
+pub const K_GAME_VERSION: u8 = 0x71;
+/// Game speeds 0 to 10 (open-supaplex kNumberOfGameSpeeds)
+pub const K_NUMBER_OF_GAME_SPEEDS: usize = 11;
 pub const K_NUMBER_OF_LEVEL_WITH_PADDING: usize = K_NUMBER_OF_LEVELS + 5;
 pub const K_FIRST_LEVEL_INDEX: usize = 2;
 pub const K_LAST_LEVEL_INDEX: usize = K_FIRST_LEVEL_INDEX + K_NUMBER_OF_LEVELS;

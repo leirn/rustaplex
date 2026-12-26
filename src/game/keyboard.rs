@@ -167,6 +167,8 @@ impl Keys {
             match key {
                 Scancode::Escape => self.g_is_escape_key_pressed = true,
                 Scancode::Space => self.g_is_space_key_pressed = true,
+                Scancode::Up | Scancode::Kp8 => self.g_is_up_key_pressed = true,
+                Scancode::Down | Scancode::Kp2 => self.g_is_down_key_pressed = true,
                 Scancode::Left | Scancode::Kp4 => self.g_is_left_key_pressed = true,
                 Scancode::Right | Scancode::Kp6 => self.g_is_right_key_pressed = true,
                 Scancode::Insert | Scancode::Kp0 => self.g_is_insert_key_pressed = true,

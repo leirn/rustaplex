@@ -36,7 +36,7 @@ impl Input {
         }
     }
 
-    fn is_up_button_pressed(&mut self) -> bool {
+    pub fn is_up_button_pressed(&mut self) -> bool {
         self.keyboard.borrow().g_is_up_key_pressed
             || self.gamecontroller.get_game_controller_y() < 0
     }
@@ -75,6 +75,24 @@ impl Input {
         self.keyboard.borrow().g_is_escape_key_pressed
             || self.gamecontroller.get_game_controller_cancel_button()
             || self.gamecontroller.get_game_controller_button_back()
+    }
+
+    /// Port of isAnyGameControllerButtonPressed()
+    pub fn is_any_controller_button_pressed(&mut self) -> bool {
+        let c = &mut self.gamecontroller;
+        c.get_game_controller_button_a()
+            || c.get_game_controller_button_b()
+            || c.get_game_controller_button_x()
+            || c.get_game_controller_button_y()
+            || c.get_game_controller_button_back()
+            || c.get_game_controller_button_start()
+            || c.get_game_controller_button_left_shoulder()
+            || c.get_game_controller_button_right_shoulder()
+    }
+
+    /// The controller's cancel button alone (getGameControllerCancelButton)
+    pub fn is_menu_cancel_controller_button_pressed(&mut self) -> bool {
+        self.gamecontroller.get_game_controller_cancel_button()
     }
 
     pub fn is_exit_level_button_pressed(&mut self) -> bool {

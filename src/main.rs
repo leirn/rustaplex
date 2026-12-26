@@ -65,6 +65,11 @@ struct Args {
     /// level), like open-supaplex -v
     #[arg(short = 'v', long)]
     load_snapshot: bool,
+
+    /// Records demos (Ctrl+F1 to F10 in a level) as DEMOx.BIN instead of SP
+    /// files, like open-supaplex -o
+    #[arg(short = 'o', long)]
+    original_demo_filenames: bool,
     // TODO : add custom level file
 }
 
@@ -94,6 +99,9 @@ fn main() {
                 let mut game = Game::new(FastModeType::None);
                 if args.load_snapshot {
                     game.start_from_saved_snapshot();
+                }
+                if args.original_demo_filenames {
+                    game.record_with_original_demo_filenames();
                 }
                 game.start();
                 0

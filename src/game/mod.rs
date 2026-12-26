@@ -21,9 +21,11 @@
 // Port in progress: many items mirror open-supaplex and are not wired yet.
 #![allow(dead_code)]
 
+mod advanced_menu;
 pub mod animation;
 mod button_borders;
 mod demo;
+mod demo_recording;
 mod enemies;
 mod explosions;
 mod game_states;
@@ -39,6 +41,7 @@ mod murphy;
 mod objects;
 mod savegame;
 mod sounds;
+mod user_input;
 mod utils;
 pub mod video;
 
@@ -195,6 +198,38 @@ pub struct Game<'a> {
     g_ranking_list_throttle_next_counter: u16,
     g_level_set_rotation_throttle_current_counter: u16,
     g_level_set_rotation_throttle_next_counter: u16,
+    /// The level as read from its file, written at the start of recorded demos
+    g_current_level_raw: [u8; K_LEVEL_DATA_LENGTH],
+    // Debug mode
+    g_is_flashing_background_mode_enabled: bool,
+    /// Frames drawn per game iteration (slow motion in debug mode)
+    g_debug_extra_render_delay: u8,
+    g_toggle_gravity_autorepeat_flag: u8,
+    g_toggle_zonks_frozen_autorepeat_flag: u8,
+    g_toggle_enemies_frozen_autorepeat_flag: u8,
+    g_debug_skip_previous_level_autorepeat_flag_1: u8,
+    g_debug_skip_previous_level_autorepeat_flag_2: u8,
+    g_debug_skip_next_level_autorepeat_flag_1: u8,
+    g_debug_skip_next_level_autorepeat_flag_2: u8,
+    g_toggle_fancy_easy_tiles_throttle_counter: u8,
+    // Demo recording
+    g_is_recording_demo: bool,
+    g_current_recording_demo_file: Option<std::fs::File>,
+    g_should_record_with_original_demo_filenames: bool,
+    g_recording_demo_message: String,
+    g_recording_demo_input: u8,
+    g_recording_demo_repeat_counter: u8,
+    g_demo_recording_lowest_speed: u8,
+    g_demo_recording_random_generator_seed: u16,
+    g_demo_recording_random_generator_seed_low: u8,
+    g_demo_recording_random_generator_seed_high: u8,
+    // Advanced options menu
+    g_should_close_advanced_menu: bool,
+    g_has_changed_level_set_from_advanced_menu: bool,
+    g_advanced_menu_play_demo_index: u8,
+    g_advanced_menu_record_demo_index: u8,
+    /// Screen under the advanced options menu
+    g_advanced_menu_base_bitmap: Option<[u8; K_FULL_SCREEN_FRAMEBUFFER_LENGTH]>,
 }
 
 impl Game<'_> {
@@ -266,6 +301,32 @@ impl Game<'_> {
             g_ranking_list_throttle_next_counter: 0,
             g_level_set_rotation_throttle_current_counter: 0,
             g_level_set_rotation_throttle_next_counter: 0,
+            g_current_level_raw: [0; K_LEVEL_DATA_LENGTH],
+            g_is_flashing_background_mode_enabled: false,
+            g_debug_extra_render_delay: 1,
+            g_toggle_gravity_autorepeat_flag: 0,
+            g_toggle_zonks_frozen_autorepeat_flag: 0,
+            g_toggle_enemies_frozen_autorepeat_flag: 0,
+            g_debug_skip_previous_level_autorepeat_flag_1: 0,
+            g_debug_skip_previous_level_autorepeat_flag_2: 0,
+            g_debug_skip_next_level_autorepeat_flag_1: 0,
+            g_debug_skip_next_level_autorepeat_flag_2: 0,
+            g_toggle_fancy_easy_tiles_throttle_counter: 0,
+            g_is_recording_demo: false,
+            g_current_recording_demo_file: None,
+            g_should_record_with_original_demo_filenames: false,
+            g_recording_demo_message: String::from("--- RECORDING DEMO0 ---"),
+            g_recording_demo_input: 0,
+            g_recording_demo_repeat_counter: 0,
+            g_demo_recording_lowest_speed: 0,
+            g_demo_recording_random_generator_seed: 0,
+            g_demo_recording_random_generator_seed_low: 0,
+            g_demo_recording_random_generator_seed_high: 0,
+            g_should_close_advanced_menu: false,
+            g_has_changed_level_set_from_advanced_menu: false,
+            g_advanced_menu_play_demo_index: 0,
+            g_advanced_menu_record_demo_index: 0,
+            g_advanced_menu_base_bitmap: None,
             mouse: Mouse::default(),
         };
         game.graphics.fast_mode = fast_mode;
@@ -281,15 +342,15 @@ impl Game<'_> {
         // initializeSystem(); --> Initialize SDL. Already done
         // initializeVideo(gFastMode); --> Initialise SDL video, ALready done
         // initializeControllers(); --> For SDL Joystick, not implemented yet
-        // readAdvancedConfig(); --> TODO : what is the use ?
 
         // handleSystemEvent(); --> SDL Quit event handling. Will be manage later in the loop, no use so early in the game
 
         log::info!("Starting game engine");
 
-        // No sound when playing demos as fast as possible
+        // No sound nor settings when playing demos as fast as possible
         if self.graphics.fast_mode != FastModeType::Ultra {
             self.sounds.initialize_audio();
+            self.read_advanced_config();
         }
 
         self.init_game_state_data();
@@ -315,6 +376,11 @@ impl Game<'_> {
 
     /// Plays the SP demo file `filename` (command line), headless with
     /// `FastModeType::Ultra`.
+    /// Records demos as DEMOx.BIN instead of SP files (open-supaplex -o)
+    pub fn record_with_original_demo_filenames(&mut self) {
+        self.g_should_record_with_original_demo_filenames = true;
+    }
+
     /// Starts from the saved snapshot (open-supaplex -v)
     pub fn start_from_saved_snapshot(&mut self) {
         self.g_should_start_from_saved_snapshot = true;
@@ -352,9 +418,6 @@ impl Game<'_> {
             self.draw_speed_fix_credits();
         }
         self.read_config();
-
-        // Wait for a key press to proceed
-        self.wait_for_key_press_or_mouse_click();
 
         // Back in black
         self.graphics.fade_to_palette(PaletteType::Black);
@@ -485,8 +548,7 @@ impl Game<'_> {
         }
     }
 
-    /// Port of open-supaplex runLevel(). Demo recording, debug keys and the
-    /// advanced options menu are not ported yet.
+    /// Port of open-supaplex runLevel()
     fn run_level(&mut self) {
         if !self.g_is_playing_demo {
             self.states.g_is_level_started_as_demo = false;
@@ -494,6 +556,10 @@ impl Game<'_> {
         } else {
             self.states.g_is_level_started_as_demo = true;
             self.states.g_level_failed = false;
+        }
+
+        if self.demo_manager.g_demo_recording_just_started {
+            self.start_demo_recording_iteration();
         }
 
         self.states.g_planted_red_disk_countdown = 0;
@@ -505,14 +571,55 @@ impl Game<'_> {
             self.update_game_clock();
 
             self.int9handler();
-            self.handle_game_user_input();
 
+            if self.g_is_debug_mode_enabled {
+                // A left click swaps fancy and easy tiles
+                if self.g_toggle_fancy_easy_tiles_throttle_counter != 0 {
+                    self.g_toggle_fancy_easy_tiles_throttle_counter -= 1;
+                }
+                let mouse = self.get_mouse_status();
+                if !self.keyboard.borrow().g_is_enter_key_pressed
+                    && mouse.button_status == MOUSE_BUTTON_LEFT
+                    && self.g_toggle_fancy_easy_tiles_throttle_counter == 0
+                {
+                    self.g_toggle_fancy_easy_tiles_throttle_counter = 0xA;
+                    self.restore_original_fancy_tiles();
+                    self.draw_fixed_level();
+                    self.convert_to_easy_tiles();
+                }
+            }
+
+            self.handle_game_user_input();
+            if self.demo_manager.g_demo_recording_just_started {
+                // Restart the level for the demo
+                self.start_demo_recording_iteration();
+                self.states.g_planted_red_disk_countdown = 0;
+                self.byte_5A323 = false;
+                continue;
+            }
+
+            if self.g_is_flashing_background_mode_enabled {
+                self.graphics
+                    .replace_current_palette_color(0, 0x35, 0x35, 0x35);
+            }
             self.update_moving_objects();
+            if self.g_is_flashing_background_mode_enabled {
+                self.graphics
+                    .replace_current_palette_color(0, 0x21, 0x21, 0x21);
+            }
             self.draw_game_time();
             self.clear_additional_info_in_game_panel_if_needed();
+            if self.g_is_flashing_background_mode_enabled {
+                self.graphics
+                    .replace_current_palette_color(0, 0x2d, 0x21, 0x0f);
+            }
             self.update_planted_red_disk();
             self.update_explosion_timers();
             self.update_scroll_offset();
+            if self.g_is_flashing_background_mode_enabled {
+                self.graphics
+                    .replace_current_palette_color(0, 0x3f, 0x3f, 0x3f);
+            }
 
             self.graphics
                 .draw_current_level_viewport(self.states.g_current_panel_height);
@@ -521,6 +628,21 @@ impl Game<'_> {
             }
 
             self.handle_game_iteration_finished(iteration_start);
+
+            if self.g_debug_extra_render_delay > 1 {
+                self.sounds.play_base_sound();
+            }
+            // Extra delays in debug mode
+            for _ in 1..self.g_debug_extra_render_delay {
+                if self.graphics.fast_mode == FastModeType::None {
+                    self.graphics.video_loop();
+                }
+                self.handle_game_user_input();
+            }
+
+            if self.g_is_flashing_background_mode_enabled {
+                self.graphics.replace_current_palette_color(0, 0, 0, 0);
+            }
 
             if self.g_should_exit_game {
                 break;
@@ -542,11 +664,31 @@ impl Game<'_> {
             }
         }
 
+        if self.g_is_recording_demo {
+            self.stop_recording_demo();
+        }
+
         let user_did_not_cheat = !self.g_has_user_cheated;
         self.g_has_user_cheated = false;
         if user_did_not_cheat && self.states.g_should_update_total_level_time && !self.byte_5A323 {
             self.add_current_game_time_to_player();
         }
+
+        self.reset_debug_display();
+    }
+
+    /// Start of a recorded demo: waits for the function key to be released
+    /// and starts the level from scratch (loc_48ADF in runLevel)
+    fn start_demo_recording_iteration(&mut self) {
+        self.demo_manager.g_demo_recording_just_started = false;
+        self.draw_game_time();
+        self.wait_while(|keys| user_input::function_keys(keys).contains(&true));
+        self.initialize_game_info();
+        if !self.sounds.is_music_enabled {
+            self.sounds.stop_music();
+        }
+        self.states.g_is_level_started_as_demo = false;
+        self.states.g_level_failed = true;
     }
 
     /// Game time of the panel. The original game counts it in its timer interrupt
@@ -593,43 +735,6 @@ impl Game<'_> {
         let elapsed = iteration_start.elapsed().as_secs_f32() * 1000.0;
         if elapsed < target {
             sleep(Duration::from_secs_f32((target - elapsed) / 1000.0));
-        }
-    }
-
-    /// Port of handleGameUserInput(), limited to playing: directions/space
-    /// (or the demo inputs), toggling the game panel, snapshots (Ctrl+W,
-    /// Ctrl+L) and leaving the level with Escape.
-    fn handle_game_user_input(&mut self) {
-        if self.g_is_playing_demo {
-            self.simulate_demo_input();
-        } else {
-            self.update_user_input();
-        }
-
-        if self.states.g_toggle_game_panel_key_auto_repeat_counter != 0 {
-            self.states.g_toggle_game_panel_key_auto_repeat_counter -= 1;
-        }
-
-        if !self.keyboard.borrow().g_is_enter_key_pressed {
-            self.states.g_toggle_game_panel_key_auto_repeat_counter = 0;
-        } else if self.states.g_toggle_game_panel_key_auto_repeat_counter == 0 {
-            self.states.g_toggle_game_panel_key_auto_repeat_counter = 0x20;
-            if self.states.g_should_show_game_panel {
-                self.states.g_should_show_game_panel = false;
-                self.states.g_current_panel_height = 0;
-            } else {
-                self.states.g_should_show_game_panel = true;
-                self.states.g_current_panel_height = K_PANEL_BITMAP_HEIGHT;
-            }
-        }
-
-        // Snapshots (checkDebugKeys)
-        self.check_snapshot_keys();
-
-        // Escape: kill Murphy and leave the level (loc_49C41)
-        if self.keyboard.borrow().g_is_escape_key_pressed && self.states.g_quit_level_countdown == 0
-        {
-            self.states.g_should_kill_murphy = true;
         }
     }
 
@@ -883,10 +988,19 @@ impl Game<'_> {
         );
 
         self.graphics.video_loop();
-        /*
-        while (isAnyKeyPressed() == 0
-               && isAnyGameControllerButtonPressed() == 0);*/
-        // TODO : wait for kpress
+
+        // Waits for a key; ScrollLock meanwhile enables the debug mode
+        loop {
+            self.int9handler_yielding();
+            if self.keyboard.borrow().g_is_scroll_lock_pressed {
+                self.g_is_debug_mode_enabled = true;
+            }
+            if self.keyboard.borrow_mut().is_any_key_pressed()
+                || self.input.is_any_controller_button_pressed()
+            {
+                break;
+            }
+        }
     }
 
     fn draw_text_with_chars6_font_with_opaque_background_if_possible(
@@ -1223,7 +1337,7 @@ impl Game<'_> {
             self.demo_manager.g_sp_demo_filename,
             value
         );
-        let s = format!("{:03}", value.to_string());
+        let s = format!("{:03}", value);
         self.demo_manager
             .g_sp_demo_filename
             .replace_range(3..6, s.as_str());
@@ -1304,6 +1418,8 @@ impl Game<'_> {
         //drawMouseCursor();
 
         loop {
+            self.int9handler();
+
             (self.g_automatic_demo_playback_countdown, _) =
                 self.g_automatic_demo_playback_countdown.overflowing_sub(1);
             if self.g_automatic_demo_playback_countdown == 0 {
@@ -1406,17 +1522,16 @@ impl Game<'_> {
                 log::debug!("Right click");
                 self.g_should_exit_game = true;
                 break;
-            } //else if self.keyboard.gIsEscapeKeyPressed
-            // ||  getGameControllerButtonBack() TODO implement controller
-            /*{
-                runAdvancedOptionsRootMenu();
-            } else if (isRotateLevelSetAscendingButtonPressed()) {
-                self.throttled_rotate_level_set(0);
+            } else if self.input.is_menu_back_button_pressed() {
+                // Escape or the controller's Back button
+                self.run_advanced_options_root_menu();
+            } else if self.input.is_rotate_level_set_ascending_button_pressed() {
+                self.throttled_rotate_level_set(false);
                 continue; // This allows the throttling effect to act
-            } else if (isRotateLevelSetDescendingButtonPressed()) {
-                self.throttled_rotate_level_set(1);
+            } else if self.input.is_rotate_level_set_descending_button_pressed() {
+                self.throttled_rotate_level_set(true);
                 continue; // This allows the throttling effect to act
-            }*/
+            }
             if self.g_should_exit_game {
                 break;
             }
@@ -2931,10 +3046,6 @@ impl Game<'_> {
         self.graphics.fade_to_palette(PaletteType::GamePalette);
     }
 
-    fn fun_level(&mut self) {
-        // TODO : implement function
-    }
-
     fn update_keyboard_state(&mut self) {
         let kb_state = self.events.keyboard_state();
         let keys = kb_state.pressed_scancodes();
@@ -3582,27 +3693,8 @@ impl Game<'_> {
     }
 
     fn prepare_demo_recording_filename(&mut self) {
-        let mut current_suffix = self.level_manager.g_levels_dat_filename.get(8..).unwrap();
-
-        // Checks if the last two chars are "00" like LEVELS.D00?
-        if current_suffix == "00" {
-            // replaces the content with "--"
-            current_suffix = "--";
-        }
-        // Now checks if the last two chars are "AT" like LEVELS.DAT?
-        else if current_suffix == "AT" {
-            // replaces the content with "00"
-            current_suffix = "00";
-        }
-
-        log::debug!(
-            "prepare_demo_recording_filename. filename={}",
-            self.demo_manager.g_sp_demo_filename
-        );
-
-        self.demo_manager
-            .g_sp_demo_filename
-            .replace_range(9..11, current_suffix);
+        self.demo_manager.g_levels_dat_filename = self.level_manager.g_levels_dat_filename.clone();
+        self.demo_manager.prepare_demo_recording_filename();
     }
 
     fn initialize_game_info(&mut self) {
@@ -3657,6 +3749,7 @@ impl Game<'_> {
             )
         };
         let level = Level::from_raw(level_number as usize - 1, raw);
+        self.g_current_level_raw = raw;
 
         self.states.g_is_gravity_enabled = level.initial_gravitation;
         self.states.g_are_zonks_frozen = level.freeze_zonks;
@@ -3928,28 +4021,23 @@ impl Game<'_> {
             return;
         }
 
-        if false
-        //gIsRecordingDemo != 0
-        // Recording demo?
-        { /*
+        if self.g_is_recording_demo {
+            let name = self.demo_manager.g_current_demo_level_name.clone();
+            let message = self.g_recording_demo_message.clone();
             self.graphics.draw_text_with_chars8_font_to_game_panel(
-            72,
-            3,
-            8,
-            "  DEMO  ".to_string(),
+                72,
+                3,
+                8,
+                "  DEMO  ".to_string(),
             );
             self.graphics.draw_text_with_chars8_font_to_game_panel(
-            16,
-            14,
-            8,
-            gCurrentDemoLevelName,
+                16,
+                14,
+                8,
+                name.get(0..3).unwrap_or("").to_string(),
             );
-            self.graphics.draw_text_with_chars8_font_to_game_panel(
-            64,
-            14,
-            8,
-            gRecordingDemoMessage,
-            );*/
+            self.graphics
+                .draw_text_with_chars8_font_to_game_panel(64, 14, 8, message);
         } else if self.g_is_playing_demo
         // Playing demo?
         {

@@ -50,7 +50,7 @@ pub struct DemoManager {
     pub g_selected_original_demo_level_number: usize,
     pub g_selected_original_demo_index: u16,
     pub demo_file_name: String,
-    g_demo0_bin_filename: String,
+    pub g_demo0_bin_filename: String,
 
     pub g_demo_index_or_demo_level_number: u16,
 
@@ -170,12 +170,16 @@ impl DemoManager {
         reference.level_number as usize
     }
 
+    /// Port of prepareDemoRecordingFilename(): recorded SP demos start with
+    /// the level set number ("00" for the original one, "--" for set 00)
     pub fn prepare_demo_recording_filename(&mut self) {
-        if self.g_levels_dat_filename[8..10] == *"00" {
-            self.g_sp_demo_filename.replace_range(2..4, "--");
-        } else if self.g_levels_dat_filename[8..10] == *"AT" {
-            self.g_sp_demo_filename.replace_range(2..4, "00");
+        let suffix = match &self.g_levels_dat_filename[8..10] {
+            "00" => "--",
+            "AT" => "00",
+            other => other,
         }
+        .to_string();
+        self.g_sp_demo_filename.replace_range(0..2, &suffix);
     }
 
     pub fn read_demo_files(&mut self) -> u8 {

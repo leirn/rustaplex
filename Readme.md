@@ -43,6 +43,27 @@ options menu (internal, samples, AdLib, Sound Blaster, Roland, combined)
 picks the files; the choice and the music/effects switches are saved in
 `SUPAPLEX.CFG`. Without an audio device the game runs silently.
 
+## Keys
+
+In a level: arrows and Space move Murphy, Enter shows or hides the panel,
+right Shift shows the red disks left, NumLock pauses, Escape (or P) opens the
+advanced options menu (resume, restart, game speed, volumes, scaling mode,
+demo recording, debug options, exit level). Escape also opens it from the
+main menu (level set, volumes, scaling mode, play a demo, exit the game). Its
+settings are saved in `resources/ADVANCED.CFG`.
+
+Debug mode, as in OpenSupaplex: Ctrl+ScrollLock enables it (`DB` in the
+panel), Alt+ScrollLock disables it. In debug mode:
+
+- Ctrl+F1 to Ctrl+F10 restart the level and record it as demo 0 to 9
+  (`resources/00S001-0.SP`, or `DEMO0.BIN` with `-o`), Ctrl+F12 stops;
+- F1 toggles gravity, F2 frozen zonks, F3 frozen enemies;
+- Z, B, H, C, S remove zonks, base, hardware, chips, snik snaks; R restarts;
+- M moves the view freely (arrows, Q to leave), D flashes the background,
+  1 to 0 slow the game down, - and = go to the previous or next level.
+
+Ctrl+F12 during a demo lets the player take over.
+
 ## Saving a game
 
 In a level, Ctrl+W saves the game state to `resources/SAVEGAME.SAV` and Ctrl+L

@@ -34,8 +34,6 @@ use std::path::PathBuf;
 
 /// Section holding the snapshot (open-supaplex kSaveGameMagicNumber)
 const K_SAVE_GAME_MAGIC_NUMBER: &str = "OSPX";
-/// Snapshots from another version are refused (open-supaplex kGameVersion)
-const K_GAME_VERSION: i64 = 0x71;
 
 const K_MURPHY_ANIMATION_KEY_BASE: &str = "MurphyAnimation";
 const K_CURRENT_LEVEL_KEY_BASE: &str = "CurrentLevel";
@@ -280,7 +278,7 @@ impl Game<'_> {
     /// Port of saveGameState(): writes the snapshot file.
     pub(super) fn save_game_state(&mut self) -> Result<(), String> {
         let mut text = format!("\n[{}]\n", K_SAVE_GAME_MAGIC_NUMBER);
-        text += &format!("Version={}\n", K_GAME_VERSION);
+        text += &format!("Version={}\n", K_GAME_VERSION as i64);
         let blobs = self.snapshot_blobs();
         // Same order as open-supaplex: name, level state and timers first
         for (key, data) in &blobs[..3] {
@@ -308,7 +306,7 @@ impl Game<'_> {
         let text = std::fs::read_to_string(self.snapshot_path()).map_err(|e| e.to_string())?;
         let values = parse_ini_section(&text, K_SAVE_GAME_MAGIC_NUMBER);
         let int = |key: &str| values.get(key).and_then(|v| v.trim().parse::<i64>().ok());
-        if int("Version") != Some(K_GAME_VERSION) {
+        if int("Version") != Some(K_GAME_VERSION as i64) {
             return Err("not a snapshot of this version".into());
         }
 
@@ -353,6 +351,7 @@ impl Game<'_> {
 
     /// Port of saveGameSnapshot()
     pub(super) fn save_game_snapshot(&mut self) {
+        self.g_should_close_advanced_menu = true;
         match self.save_game_state() {
             Ok(()) => self.show_game_panel_info("WR"),
             Err(e) => {
@@ -364,6 +363,7 @@ impl Game<'_> {
 
     /// Port of loadGameSnapshot()
     pub(super) fn load_game_snapshot(&mut self) {
+        self.g_should_close_advanced_menu = true;
         if !self.can_load_game_state() {
             self.show_game_panel_info("XX");
             return;
@@ -401,43 +401,20 @@ impl Game<'_> {
 
     /// Port of loc_49C2C: a two-letter status in the game panel ("WR" saved,
     /// "LD" loaded, "XX" error).
-    fn show_game_panel_info(&mut self, text: &str) {
+    pub(super) fn show_game_panel_info(&mut self, text: &str) {
         self.graphics
             .draw_text_with_chars8_font_to_game_panel(304, 14, 6, text.to_string());
         self.states.g_additional_info_in_game_panel_frame_counter = 0x46;
     }
 
-    /// Port of checkDebugKeys(), the snapshot part: start from the snapshot
-    /// when asked on the command line, Ctrl+W saves, Ctrl+L loads.
-    /// Returns true when it handled a snapshot key.
-    pub(super) fn check_snapshot_keys(&mut self) -> bool {
-        if self.g_should_start_from_saved_snapshot {
-            self.g_should_start_from_saved_snapshot = false;
-            self.load_game_snapshot();
-            return true;
-        }
-        let keyboard = self.keyboard.borrow();
-        if !keyboard.g_is_left_control_key_pressed {
-            return false;
-        }
-        let (save, load) = (keyboard.g_is_w_key_pressed, keyboard.g_is_l_key_pressed);
-        drop(keyboard);
-        if save {
-            self.save_game_snapshot();
-        } else if load {
-            self.load_game_snapshot();
-        }
-        save || load
-    }
-
     /// Port of forceRestoreOriginalFancyTiles()
-    fn force_restore_original_fancy_tiles(&mut self) {
+    pub(super) fn force_restore_original_fancy_tiles(&mut self) {
         self.states.g_is_showing_fancy_tiles = false;
         self.restore_original_fancy_tiles();
     }
 
     /// Port of restoreOriginalFancyTiles(): undoes convert_to_easy_tiles.
-    fn restore_original_fancy_tiles(&mut self) {
+    pub(super) fn restore_original_fancy_tiles(&mut self) {
         const HARDWARE: u8 = LevelTileType::Hardware as u8;
         const CHIP: u8 = LevelTileType::Chip as u8;
         const HARDWARE_2: u8 = LevelTileType::Hardware2 as u8;
@@ -496,7 +473,7 @@ fn text_from_bytes(bytes: &[u8]) -> String {
 }
 
 /// The `key=value` lines of `[section]`.
-fn parse_ini_section(text: &str, section: &str) -> HashMap<String, String> {
+pub(super) fn parse_ini_section(text: &str, section: &str) -> HashMap<String, String> {
     let mut values = HashMap::new();
     let mut in_section = false;
     for line in text.lines() {
