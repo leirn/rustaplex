@@ -54,6 +54,7 @@ pub struct Graphics {
     sdl_context: Rc<RefCell<sdl2::Sdl>>,
     g_render_delta_time: u32,
     pub fast_mode: FastModeType,
+    timer: sdl2::TimerSubsystem,
     pub g_scroll_offset_x: i32,
     pub g_scroll_offset_y: i32,
     pub g_additional_scroll_offset_x: i32,
@@ -62,7 +63,9 @@ pub struct Graphics {
 
 impl Graphics {
     pub fn init(video: Rc<RefCell<Video>>, sdl_context: Rc<RefCell<sdl2::Sdl>>) -> Graphics {
+        let timer = sdl_context.borrow().timer().unwrap();
         let mut graphics = Graphics {
+            timer,
             video,
             g_menu_bitmap_data: Box::new([0; K_FULL_SCREEN_BITMAP_LENGTH]),
             g_back_bitmap_data: Box::new([0; K_FULL_SCREEN_BITMAP_LENGTH]),
@@ -543,6 +546,12 @@ impl Graphics {
 
         let palette = self.get_palette(palette_type);
 
+        if self.fast_mode == FastModeType::Ultra {
+            // Nothing is shown: no fade animation, which runs on real time
+            self.set_palette_data(palette);
+            return;
+        }
+
         let mut intermediate_palette: ColorPalette = G_BLACK_PALETTE;
 
         // The original animation had 64 steps, and the game was written to run in 70Hz displays
@@ -670,8 +679,15 @@ impl Graphics {
         self.s_last_frame_time = self.get_time();
     }
 
+    /// Milliseconds since SDL started. The timer subsystem is kept open:
+    /// opening it at each call started and stopped a thread every time.
     fn get_time(&self) -> u32 {
-        self.sdl_context.borrow().timer().unwrap().ticks()
+        self.timer.ticks()
+    }
+
+    /// Milliseconds since SDL started.
+    pub fn ticks(&self) -> u32 {
+        self.get_time()
     }
 
     pub fn start_tracking_tender_delta_time(&mut self) {

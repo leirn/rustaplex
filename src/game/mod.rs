@@ -196,16 +196,21 @@ pub struct Game<'a> {
 }
 
 impl Game<'_> {
-    pub fn new() -> Game<'static> {
+    pub fn new(fast_mode: FastModeType) -> Game<'static> {
+        if fast_mode == FastModeType::Ultra {
+            // No display needed: SDL only for its events
+            sdl2::hint::set("SDL_VIDEODRIVER", "dummy");
+        }
         let sdl_context = Rc::new(RefCell::new(sdl2::init().unwrap()));
-        let video = Rc::new(RefCell::new(Video::init(sdl_context.clone())));
+        let headless = fast_mode == FastModeType::Ultra;
+        let video = Rc::new(RefCell::new(Video::init(sdl_context.clone(), headless)));
 
         let events = sdl_context.borrow_mut().event_pump().unwrap();
 
         let keyboard = Rc::new(RefCell::new(Keys::default()));
         let input = Input::new(keyboard.clone());
 
-        Game {
+        let mut game = Game {
             files: Files::new(),
             sounds: Sounds::new(sdl_context.clone()),
             video: video.clone(),
@@ -260,9 +265,13 @@ impl Game<'_> {
             g_level_set_rotation_throttle_current_counter: 0,
             g_level_set_rotation_throttle_next_counter: 0,
             mouse: Mouse::default(),
-        }
+        };
+        game.graphics.fast_mode = fast_mode;
+        game
     }
 
+    /// Runs the game: title, menu and levels, or only the demo given on the
+    /// command line in fast mode.
     pub fn start(&mut self) {
         // Based from open-supaplex
         // parseCommandLineOptions(argc, argv); --> Not used yet
@@ -281,9 +290,27 @@ impl Game<'_> {
 
         self.generate_random_seed_from_clock();
 
-        self.splash_and_opening();
+        if self.graphics.fast_mode == FastModeType::None {
+            self.splash_and_opening();
+        } else {
+            self.initialize_fade_palette();
+            self.load_all_ressources();
+            self.read_config();
+        }
         // Start main loop
         self.run();
+    }
+
+    /// Port of the end of open-supaplex main() in fast mode: whether the
+    /// demo (or level) given on the command line succeeded.
+    pub fn demo_result(&self) -> bool {
+        self.byte_5A19B
+    }
+
+    /// Plays the SP demo file `filename` (command line), headless with
+    /// `FastModeType::Ultra`.
+    pub fn set_demo_file(&mut self, filename: &str) -> Result<(), String> {
+        self.demo_manager.handle_play_demo_file(filename)
     }
 
     fn splash_and_opening(&mut self) {
@@ -330,22 +357,25 @@ impl Game<'_> {
         while !should_quit_the_game {
             self.demo_manager.prepare_demo_recording_filename();
             let mut level_number_forced_to_load = 0_u8;
+            // In open-supaplex, these cases "continue" to the top of the loop,
+            // where the level is read and run: here the menu is skipped
+            let mut skip_menu = false;
 
             if self.demo_manager.g_is_sp_demo_available_to_run == 2 {
                 self.demo_manager.g_is_sp_demo_available_to_run = 1;
                 if self.demo_manager.file_is_demo {
                     self.play_demo(0);
                 } else {
-                    self.demo_manager.g_is_playing_demo = false;
+                    self.g_is_playing_demo = false;
                 }
-                self.demo_manager.g_selected_original_demo_level_number = 0;
+                self.states.g_should_update_total_level_time = false;
                 self.g_has_user_cheated = true;
                 self.demo_manager
                     .g_sp_demo_filename
                     .replace_range(3..6, "---");
 
                 self.start_directly_from_level(1);
-                continue;
+                skip_menu = true;
             } else {
                 level_number_forced_to_load = self.g_is_forced_level;
                 self.g_is_forced_level = 0;
@@ -357,22 +387,23 @@ impl Game<'_> {
                 }
             }
 
-            if level_number_forced_to_load > 0 {
+            if !skip_menu && level_number_forced_to_load > 0 {
                 self.start_directly_from_level(level_number_forced_to_load);
-                continue;
+                skip_menu = true;
             }
-            if self.g_should_start_from_saved_snapshot {
+            if !skip_menu && self.g_should_start_from_saved_snapshot {
                 self.start_directly_from_level(1);
-                continue;
+                skip_menu = true;
             }
 
-            self.g_has_user_cheated = false;
-            self.run_main_menu();
+            if !skip_menu {
+                self.g_has_user_cheated = false;
+                self.run_main_menu();
+            }
 
             if should_quit_the_game {
                 break;
             }
-            /* TODO later since only in second cycle */
             self.read_levels();
             self.graphics.fade_to_palette(PaletteType::Black);
             self.g_is_game_busy = false;
@@ -982,7 +1013,7 @@ impl Game<'_> {
 
     /// Updates the random seed using the clock
     fn generate_random_seed_from_clock(&mut self) {
-        let time_in_milliseconds: u32 = self.sdl_context.borrow_mut().timer().unwrap().ticks();
+        let time_in_milliseconds: u32 = self.graphics.ticks();
         // In order to keep the same behavior and values, this code will convert
         // the time in milliseconds to the clock count, as described in
         // http://vitaly_filatov.tripod.com/ng/asm/asm_029.1.html

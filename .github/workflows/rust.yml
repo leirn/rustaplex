@@ -30,3 +30,28 @@ jobs:
         run: cargo clippy -- -D clippy::correctness
       - name: Tests
         run: cargo test --verbose
+
+  # Replays the ~6900 demos of the open-supaplex test suite headless
+  # (rustaplex -u). Demos listed in scripts/demo-known-failures.txt may fail.
+  demo-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install SDL2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Fetch the open-supaplex demo tests
+        run: |
+          git init -q open-supaplex
+          cd open-supaplex
+          git remote add origin https://github.com/sergiou87/open-supaplex
+          git sparse-checkout set tests/solves tests/regressions
+          git fetch -q --depth 1 origin 2ae9e5815c508c15e405892db486495d28f74f6d
+          git checkout -q FETCH_HEAD
+      - name: Build
+        run: cargo build --release
+      - name: Demo tests
+        run: python3 scripts/run-demo-tests.py target/release/rustaplex open-supaplex/tests

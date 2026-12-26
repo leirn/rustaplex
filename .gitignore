@@ -3,3 +3,4 @@
 # SDL2 for Windows, downloaded by scripts/setup-sdl2-windows.ps1
 /sdl2/
 *.dll
+open-supaplex/
