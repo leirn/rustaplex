@@ -22,12 +22,12 @@ use crate::game::globals::*;
 
 use crate::game::animation::MurphyAnimationDescriptor;
 use crate::game::level::Level;
+use crate::game::level_memory::LevelMemory;
 
 pub struct GameStates {
-    pub g_current_level_state_with_padding:
-        Box<[StatefulLevelTile; K_LEVEL_DATA_LENGTH + K_SIZE_OF_LEVEL_STATE_PRECEDING_PADDING]>, // 0x1584
-    pub g_current_level_state: Box<[StatefulLevelTile; K_LEVEL_DATA_LENGTH]>, // located at 0x1834, size is kLevelDataLength items
-    pub g_explosion_timers: Box<[u8; K_LEVEL_DATA_LENGTH]>,                   // 0x2434
+    /// Level tiles with the padding before them and the explosion timers
+    /// after them (0x1584-0x2A34 in the original)
+    pub g_current_level_state: LevelMemory,
     pub g_is_gravity_enabled: u8, // byte_5101C -> 1 = turn on, anything else (0) = turn off
     pub g_are_zonks_frozen: u8, // byte_51035 -> 2 = turn on, anything else (0) = turn off  (1=off!)
     pub g_number_of_info_trons: u8, // 0xd26 -> byte_51036 -> this seems to be _inside_ of fileLevelData when a level is read
@@ -59,7 +59,7 @@ pub struct GameStates {
     pub g_scratch_gravity: bool, // byte_510D8 -> not sure what scratch gravity means exactly, but can be 0 (off) or 1 (on)
     pub g_is_murphy_going_through_portal: u16, // word_510D9
     pub g_planted_red_disk_countdown: u8, // byte_510DB
-    pub g_planted_red_disk_position: u16, // word_510DC
+    pub g_planted_red_disk_position: usize, // word_510DC
     pub g_demo_current_input_index: u16, // word_510DF
     pub g_demo_current_input: u8, // byte_510E1 -> 0xDD1
     pub g_demo_current_input_repeat_counter: u8, // -> 0xDD2 -> byte_510E2
@@ -101,12 +101,7 @@ pub struct GameStates {
 impl GameStates {
     pub fn new() -> GameStates {
         GameStates {
-            g_current_level_state_with_padding: Box::new(
-                [StatefulLevelTile::default();
-                    K_LEVEL_DATA_LENGTH + K_SIZE_OF_LEVEL_STATE_PRECEDING_PADDING],
-            ),
-            g_current_level_state: Box::new([StatefulLevelTile::default(); K_LEVEL_DATA_LENGTH]),
-            g_explosion_timers: Box::new([0; K_LEVEL_DATA_LENGTH]),
+            g_current_level_state: LevelMemory::new(),
             g_is_gravity_enabled: 0,
             g_are_zonks_frozen: 0,
             g_number_of_info_trons: 0,
