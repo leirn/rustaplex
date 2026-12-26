@@ -20,7 +20,7 @@
 
 use std::ops::AddAssign;
 
-use sdl2::keyboard::{PressedScancodeIterator, Scancode};
+use sdl2::keyboard::{Keycode, PressedScancodeIterator, Scancode};
 
 #[derive(Clone, Default)]
 pub struct Keys {
@@ -234,48 +234,36 @@ impl Keys {
         self.g_key_pressed.is_some()
     }
 
+    /// Character typed by the last key pressed, for the player name.
+    ///
+    /// Gameplay keys go by position (scancodes), but letters must follow the
+    /// keyboard layout: on an AZERTY keyboard the key at the place of the
+    /// QWERTY Q types an A.
     pub fn character_for_last_key_pressed(&mut self) -> char {
-        match self.g_key_pressed {
-            Some(Scancode::Num0) => '0',
-            Some(Scancode::Num1) => '1',
-            Some(Scancode::Num2) => '2',
-            Some(Scancode::Num3) => '3',
-            Some(Scancode::Num4) => '4',
-            Some(Scancode::Num5) => '5',
-            Some(Scancode::Num6) => '6',
-            Some(Scancode::Num7) => '7',
-            Some(Scancode::Num8) => '8',
-            Some(Scancode::Num9) => '9',
-            Some(Scancode::A) => 'A',
-            Some(Scancode::B) => 'B',
-            Some(Scancode::C) => 'C',
-            Some(Scancode::D) => 'D',
-            Some(Scancode::E) => 'E',
-            Some(Scancode::F) => 'F',
-            Some(Scancode::G) => 'G',
-            Some(Scancode::H) => 'H',
-            Some(Scancode::I) => 'I',
-            Some(Scancode::J) => 'J',
-            Some(Scancode::K) => 'K',
-            Some(Scancode::L) => 'L',
-            Some(Scancode::M) => 'M',
-            Some(Scancode::N) => 'N',
-            Some(Scancode::O) => 'O',
-            Some(Scancode::P) => 'P',
-            Some(Scancode::Q) => 'Q',
-            Some(Scancode::R) => 'R',
-            Some(Scancode::S) => 'S',
-            Some(Scancode::T) => 'T',
-            Some(Scancode::U) => 'U',
-            Some(Scancode::V) => 'V',
-            Some(Scancode::W) => 'W',
-            Some(Scancode::X) => 'X',
-            Some(Scancode::Y) => 'Y',
-            Some(Scancode::Z) => 'Z',
-            Some(Scancode::Space) | Some(Scancode::KpSpace) => ' ',
-            Some(Scancode::Minus) | Some(Scancode::KpMinus) => '-',
-            Some(Scancode::Return) | Some(Scancode::Return2) | Some(Scancode::KpEnter) => '\n',
-            Some(Scancode::Backspace) => '%',
+        let Some(scancode) = self.g_key_pressed else {
+            return '\0';
+        };
+        match scancode {
+            Scancode::Return | Scancode::Return2 | Scancode::KpEnter => return '\n',
+            Scancode::Backspace => return '%',
+            Scancode::Space | Scancode::KpSpace => return ' ',
+            Scancode::KpMinus => return '-',
+            _ => {}
+        }
+        let Some(keycode) = Keycode::from_scancode(scancode) else {
+            return '\0';
+        };
+        Self::character_for_keycode(keycode)
+    }
+
+    /// Letters, digits, space and minus, as the bitmap fonts can draw them.
+    fn character_for_keycode(keycode: Keycode) -> char {
+        let name = keycode.name();
+        let mut chars = name.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) if c.is_ascii_alphanumeric() => c.to_ascii_uppercase(),
+            _ if keycode == Keycode::Space => ' ',
+            _ if keycode == Keycode::Minus => '-',
             _ => '\0',
         }
     }
@@ -337,3 +325,18 @@ impl AddAssign<UserInput> for UserInput {
 }
 
 pub const K_USER_INPUT_SPACE_AND_DIRECTION_OFFSET: UserInput = UserInput::Right;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keycodes_to_name_characters() {
+        assert_eq!(Keys::character_for_keycode(Keycode::A), 'A');
+        assert_eq!(Keys::character_for_keycode(Keycode::Q), 'Q');
+        assert_eq!(Keys::character_for_keycode(Keycode::Num7), '7');
+        assert_eq!(Keys::character_for_keycode(Keycode::Minus), '-');
+        assert_eq!(Keys::character_for_keycode(Keycode::F1), '\0');
+        assert_eq!(Keys::character_for_keycode(Keycode::Semicolon), '\0');
+    }
+}
