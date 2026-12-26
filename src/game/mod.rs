@@ -442,8 +442,8 @@ impl Game<'_> {
         }
     }
 
-    /// Port of open-supaplex runLevel(). Demo recording/playback, debug keys and
-    /// the advanced options menu are not ported yet.
+    /// Port of open-supaplex runLevel(). Demo recording, debug keys and the
+    /// advanced options menu are not ported yet.
     fn run_level(&mut self) {
         if !self.g_is_playing_demo {
             self.states.g_is_level_started_as_demo = false;
@@ -553,10 +553,15 @@ impl Game<'_> {
         }
     }
 
-    /// Port of handleGameUserInput(), limited to playing: directions/space,
-    /// toggling the game panel and leaving the level with Escape.
+    /// Port of handleGameUserInput(), limited to playing: directions/space
+    /// (or the demo inputs), toggling the game panel and leaving the level
+    /// with Escape.
     fn handle_game_user_input(&mut self) {
-        self.update_user_input();
+        if self.g_is_playing_demo {
+            self.simulate_demo_input();
+        } else {
+            self.update_user_input();
+        }
 
         if self.states.g_toggle_game_panel_key_auto_repeat_counter != 0 {
             self.states.g_toggle_game_panel_key_auto_repeat_counter -= 1;
@@ -671,42 +676,39 @@ impl Game<'_> {
         }
     }
 
+    /// Port of playDemo(): F1 to F10 in the main menu.
     fn play_demo(&mut self, demo_index: u16) {
         self.demo_manager.read_demo_files();
+        self.start_demo(demo_index);
+    }
 
-        if !DEMO_PLAYBACK_PORTED {
-            // The demo files load, but replaying their inputs is not ported
-            // yet: the level would run as a normal game of the current player
-            log::warn!("Demo playback is not available yet (demo {})", demo_index);
+    /// Common end of playDemo() and handleDemoOptionClick(): selects the
+    /// demo, its level and its first input. Stays in the menu when the demo
+    /// is not loaded.
+    fn start_demo(&mut self, demo_index: u16) {
+        let mut demo_first_index =
+            self.demo_manager.g_demos.demo_first_indices[demo_index as usize];
+        if demo_first_index == 0xffff {
+            log::warn!("Demo {} is not available", demo_index);
+            self.states.g_should_leave_main_menu = false;
+            self.g_is_playing_demo = false;
             return;
         }
 
         self.g_random_generator_seed = self.demo_manager.g_demo_random_seeds[demo_index as usize];
         self.states.g_should_leave_main_menu = true;
-        self.states.g_is_playing_demo = true;
+        self.g_is_playing_demo = true;
 
-        let mut demo_first_index: u16 =
-            self.demo_manager.g_demos.demo_first_indices[demo_index as usize];
-
-        if demo_first_index == 0xffff {
-            // Demo file missing or unreadable: stay in the menu
-            self.states.g_should_leave_main_menu = false;
-            self.states.g_is_playing_demo = false;
-            log::warn!("Demo {} is not available", demo_index);
-            return;
-        }
-
-        self.demo_manager.g_selected_original_demo_level_number = 0;
-
+        // Demos of the original game start with their level number (1-111);
+        // the others have it with the MSB set, and their own level
         let demo_level_number =
             self.demo_manager.g_demos.demo_data[demo_first_index as usize] as u16;
         let mut final_level_number = demo_index;
-
+        self.demo_manager.g_selected_original_demo_index = demo_index;
+        self.demo_manager.g_selected_original_demo_level_number = 0;
         if demo_level_number <= K_NUMBER_OF_LEVELS as u16 && demo_level_number != 0 {
             final_level_number = demo_level_number;
-            self.demo_manager.g_selected_original_demo_level_number =
-                (self.demo_manager.g_selected_original_demo_level_number & 0xFF00)
-                    | final_level_number as usize;
+            self.demo_manager.g_selected_original_demo_level_number = final_level_number as usize;
         }
         self.demo_manager.g_demo_index_or_demo_level_number = final_level_number;
 
@@ -715,6 +717,26 @@ impl Game<'_> {
         self.demo_manager.word_5A33C = demo_first_index;
         self.demo_manager.g_demo_current_input = UserInput::None;
         self.demo_manager.g_demo_current_input_repeater_count = 1;
+    }
+
+    /// Port of simulateDemoInput(): the next recorded input, each byte
+    /// holding a direction (low nibble) and how many iterations it lasts
+    /// minus one (high nibble). 0xFF ends the demo.
+    fn simulate_demo_input(&mut self) {
+        if self.demo_manager.g_demo_current_input_repeater_count > 1 {
+            self.demo_manager.g_demo_current_input_repeater_count -= 1;
+            return;
+        }
+        let index = self.demo_manager.g_demo_current_input_index as usize;
+        let new_input = self.demo_manager.g_demos.demo_data[index];
+        if new_input == 0xff {
+            self.states.g_quit_level_countdown = 0x64;
+            self.states.g_should_exit_level = true;
+        } else {
+            self.demo_manager.g_demo_current_input_index += 1;
+        }
+        self.keyboard.borrow_mut().g_current_user_input = UserInput::from_demo(new_input & 0x0f);
+        self.demo_manager.g_demo_current_input_repeater_count = (new_input >> 4) as u16 + 1;
     }
 
     fn load_all_ressources(&mut self) {
@@ -2377,9 +2399,6 @@ impl Game<'_> {
             return;
         }
 
-        self.states.g_should_leave_main_menu = true;
-        self.states.g_is_playing_demo = true;
-
         let mut number_of_demos = 0;
 
         let mut idx = 0; // usefull ? number_of_demos seems enough
@@ -2391,49 +2410,15 @@ impl Game<'_> {
             number_of_demos += 1;
         }
 
-        if number_of_demos == 0 || !DEMO_PLAYBACK_PORTED {
-            // No demo files, or no playback yet: stay in the menu
-            self.states.g_should_leave_main_menu = false;
-            self.states.g_is_playing_demo = false;
+        if number_of_demos == 0 {
+            // No demo files: stay in the menu
             return;
         }
 
         // This picks a random demo
         self.generate_random_seed_from_clock();
         let demo_index = self.generate_random_number() % number_of_demos;
-        let mut demo_first_index =
-            self.demo_manager.g_demos.demo_first_indices[demo_index as usize];
-
-        // This only happens if there are no demos...
-        if demo_first_index == 0xffff {
-            self.states.g_should_leave_main_menu = false;
-            self.states.g_is_playing_demo = false;
-        }
-
-        let demo_level_number = self.demo_manager.g_demos.demo_data[demo_first_index as usize];
-        let mut final_level_number = demo_index;
-
-        self.demo_manager.g_selected_original_demo_index = demo_index;
-        self.demo_manager.g_selected_original_demo_level_number = 0;
-
-        // This checks if the level number has its MSB to 0 and is a valid level number (1-111) for the original DEMO format
-        if demo_level_number <= 0x6F // 111
-            && demo_level_number != 0
-        {
-            self.demo_manager.g_selected_original_demo_level_number =
-                (self.demo_manager.g_selected_original_demo_level_number & 0xFF00)
-                    | (demo_level_number as usize); // mov byte ptr gSelectedOriginalDemoLevelNumber, al
-            final_level_number = demo_level_number as u16;
-        }
-
-        self.g_random_generator_seed = self.demo_manager.g_demo_random_seeds[demo_index as usize];
-        self.demo_manager.g_selected_original_demo_level_number = final_level_number as usize;
-
-        demo_first_index += 1; // To skip the level number
-        self.demo_manager.g_demo_current_input_index = demo_first_index;
-        self.demo_manager.word_5A33C = demo_first_index;
-        self.demo_manager.g_demo_current_input = UserInput::None;
-        self.demo_manager.g_demo_current_input_repeater_count = 1;
+        self.start_demo(demo_index);
     }
 
     fn handle_controls_option_click(&mut self) {
@@ -3605,9 +3590,25 @@ impl Game<'_> {
     /// Port of open-supaplex readLevels() for the non-demo case: loads the
     /// selected level from LEVELS.DAT into g_current_level and g_current_level_state.
     // TODO: demo cases (gIsPlayingDemo / gIsSPDemoAvailableToRun)
+    /// Port of readLevels(): the selected level, or the level of the demo
+    /// being played.
     fn read_levels(&mut self) {
-        let level_number = self.states.g_current_selected_level_index;
-        let raw = self.level_manager.read_level_raw(level_number);
+        let original_demo = self.demo_manager.g_selected_original_demo_level_number & 0xff != 0;
+        let (level_number, raw) = if self.g_is_playing_demo && !original_demo {
+            // Demo files of the speed fix versions hold their own level
+            let index = self.demo_manager.g_demo_index_or_demo_level_number as usize;
+            (index as u8 + 1, self.demo_manager.g_demos.level_raw[index])
+        } else {
+            let level_number = if self.g_is_playing_demo {
+                self.demo_manager.g_demo_index_or_demo_level_number as u8
+            } else {
+                self.states.g_current_selected_level_index
+            };
+            (
+                level_number,
+                self.level_manager.read_level_raw(level_number),
+            )
+        };
         let level = Level::from_raw(level_number as usize - 1, raw);
 
         self.states.g_is_gravity_enabled = level.initial_gravitation;
@@ -3615,6 +3616,22 @@ impl Game<'_> {
         self.states.g_number_of_info_trons = level.number_of_infotrons;
         self.states.g_number_of_special_ports = level.number_of_special_ports;
         self.states.g_random_seed = level.random_seed;
+
+        if self.g_is_playing_demo {
+            // A demo replays with the random numbers it was recorded with
+            self.g_random_generator_seed = level.random_seed;
+            let prefix = if original_demo { "BIN" } else { ".SP" };
+            // Level::name starts with the level number: the panel shows
+            // the prefix instead
+            let title = level.name.get(4..).unwrap_or("");
+            self.demo_manager.g_current_demo_level_name = format!("{} {}", prefix, title);
+            if original_demo {
+                self.demo_manager.g_selected_original_demo_level_number |= 0xff00;
+                let index = self.demo_manager.g_selected_original_demo_index as usize;
+                self.demo_manager.g_demo_index_or_demo_level_number = index as u16;
+                self.demo_manager.g_demos.level[index] = level.clone();
+            }
+        }
 
         for (i, tile) in self.states.g_current_level_state.iter_mut().enumerate() {
             tile.tile = raw[i];
@@ -3888,25 +3905,25 @@ impl Game<'_> {
         } else if self.g_is_playing_demo
         // Playing demo?
         {
-            let demo_level_name = self.level_manager.g_level_list_data
-                [self.demo_manager.g_selected_original_demo_level_number]
-                .name
-                .clone();
-            let demo_level_number = format!(
-                "{:03}",
-                self.demo_manager.g_selected_original_demo_level_number
-            );
-
+            let name = self.demo_manager.g_current_demo_level_name.clone();
             self.graphics.draw_text_with_chars8_font_to_game_panel(
                 72,
                 3,
                 8,
                 "  DEMO  ".to_string(),
             );
-            self.graphics
-                .draw_text_with_chars8_font_to_game_panel(16, 14, 8, demo_level_number);
-            self.graphics
-                .draw_text_with_chars8_font_to_game_panel(64, 14, 8, demo_level_name);
+            self.graphics.draw_text_with_chars8_font_to_game_panel(
+                16,
+                14,
+                8,
+                name.get(0..3).unwrap_or("").to_string(),
+            );
+            self.graphics.draw_text_with_chars8_font_to_game_panel(
+                64,
+                14,
+                8,
+                name.get(4..).unwrap_or("").to_string(),
+            );
         } else {
             self.graphics.draw_text_with_chars8_font_to_game_panel(
                 72,
@@ -4322,8 +4339,3 @@ impl Game<'_> {
         self.graphics.g_scroll_offset_y = scroll_y;
     }
 }
-
-/// Replaying demo inputs (open-supaplex simulateDemoInput and the demo paths
-/// of runLevel, readLevels...) is not ported yet. Until then, demos are not
-/// started, rather than running their level as a normal game.
-const DEMO_PLAYBACK_PORTED: bool = false;

@@ -297,6 +297,25 @@ pub enum UserInput {
     SpaceOnly = 9,
 }
 
+impl UserInput {
+    /// Input recorded in a demo (low nibble of a demo byte). Values past
+    /// SpaceOnly are not produced by the game; they count as no input.
+    pub fn from_demo(value: u8) -> UserInput {
+        match value {
+            1 => UserInput::Up,
+            2 => UserInput::Left,
+            3 => UserInput::Down,
+            4 => UserInput::Right,
+            5 => UserInput::SpaceUp,
+            6 => UserInput::SpaceLeft,
+            7 => UserInput::SpaceDown,
+            8 => UserInput::SpaceRight,
+            9 => UserInput::SpaceOnly,
+            _ => UserInput::None,
+        }
+    }
+}
+
 impl AddAssign<UserInput> for UserInput {
     fn add_assign(&mut self, other: Self) {
         let value = *self as u8 + other as u8;
